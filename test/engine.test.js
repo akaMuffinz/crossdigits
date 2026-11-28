@@ -11,8 +11,9 @@ for (const [N, level] of cases) {
     for (const s of p.slots) {
       assert.ok(s.len >= 3 && s.len <= 8, 'entries are 3 to 8 digits');
     }
-    for (const len of [7, 8]) {
-      assert.ok(p.slots.filter(s => s.len === len).length <= 4, `at most 4 entries of ${len} digits`);
+    const caps = N >= 11 ? { 6: 6, 7: 4, 8: 2 } : { 7: 4, 8: 4 };
+    for (const len in caps) {
+      assert.ok(p.slots.filter(s => s.len === +len).length <= caps[len], `at most ${caps[len]} entries of ${len} digits`);
     }
     assert.strictEqual(new Set(p.bank).size, p.bank.length, 'every number in the bank is different');
     for (let i = 0; i < N * N; i++) {

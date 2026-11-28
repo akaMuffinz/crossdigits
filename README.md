@@ -31,7 +31,7 @@ Plain HTML, CSS and JavaScript with no build step.
 | `manifest.webmanifest`, `icons/` | Lets browsers install it as an app |
 | `test/` | Node tests for the generator |
 
-Every puzzle comes from a seed, so the same date always gives the same daily puzzle on every device. The generator builds a symmetric grid (entries 3 to 8 digits long, at most four 7-digit and four 8-digit entries), fills it with random digits, checks there is exactly one solution, and grades difficulty by how many times you need the "shared digits" step.
+Every puzzle comes from a seed, so the same date always gives the same daily puzzle on every device. The generator builds a symmetric grid (entries 3 to 8 digits long; on 11×11 and 13×13 at most six 6-digit, four 7-digit and two 8-digit entries, matching the mix in printed Fill-In Numbers books), fills it with random digits, checks there is exactly one solution, and grades difficulty by how many times you need the "shared digits" step.
 
 Run the tests with `node --test test/*.test.js`. To try it locally, run `python3 -m http.server` in this folder and open http://localhost:8000.
 
