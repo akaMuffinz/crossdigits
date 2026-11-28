@@ -1,0 +1,1102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="CrossDigits: a daily number fill-in puzzle. Place every number from the bank into the grid.">
+<meta name="theme-color" content="#7fcdbb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CrossDigits">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>CrossDigits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&family=Zilla+Slab:wght@600;700&display=swap">
+<style>
+/* Layout: games-app flow. Slim top bar; home (daily card, streak, practice), play, stats and archive screens. */
+:root {
+  --bg: #ffffff;
+  --ink: #121212;
+  --muted: #6b6b6b;
+  --line: #d6d6d6;
+  --soft: #f4f4f2;
+  --block: #121212;
+  --gridline: #000000;  /* thick borders between squares */
+  --cellbg: #e2e2e2;    /* squares that take a digit */
+  --brand: #7fcdbb;     /* CrossDigits teal */
+  --brand-ink: #0f3d33;
+  --word: #a7d8ff;      /* selected entry */
+  --cursor: #ffda00;    /* selected square */
+  --given: #2860c9;
+  --draft: #8a8a8a;
+  --note: #4a4a4a;
+  --good: #1f8a4c;
+  --bad: #d0312d;
+  --gold: #c99a00;
+  --f-ui: "Libre Franklin", "Franklin Gothic Medium", "Helvetica Neue", Arial, sans-serif;
+  --f-title: "Zilla Slab", Rockwell, Georgia, serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121212; --ink: #f2f2f2; --muted: #a3a3a3; --line: #3a3a3c; --soft: #1e1e1f; --block: #000000; --gridline: #000000; --cellbg: #48484a;
+  --brand: #3f8f7e; --brand-ink: #e6fff8; --word: #2f5a7d; --cursor: #a08a00; --given: #8db4ff; --draft: #9a9a9a; --note: #d0d0d0;
+  --good: #5fd08e; --bad: #ff7b74; --gold: #f2c94c; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121212; --ink: #f2f2f2; --muted: #a3a3a3; --line: #3a3a3c; --soft: #1e1e1f; --block: #000000; --gridline: #000000; --cellbg: #48484a;
+  --brand: #3f8f7e; --brand-ink: #e6fff8; --word: #2f5a7d; --cursor: #a08a00; --given: #8db4ff; --draft: #9a9a9a; --note: #d0d0d0;
+  --good: #5fd08e; --bad: #ff7b74; --gold: #f2c94c; color-scheme: dark; }
+/* Colorblind-friendly colors (Okabe-Ito based): no red/green pairs, mistakes also underlined */
+body.cb { --bad: #e66100; --good: #1b7fc4; --given: #8455d4; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.gut { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* top bar */
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.topbar .in { max-width: 1120px; margin: 0 auto; height: 56px; display: flex; align-items: center; gap: 4px; }
+.brand { font-family: var(--f-title); font-weight: 700; font-size: 22px; letter-spacing: -0.01em; margin-right: auto; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: var(--ink); cursor: pointer; padding: 0; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.iconbtn:hover { background: var(--soft); }
+.iconbtn svg { width: 22px; height: 22px; }
+.timer { font-weight: 600; font-size: 16px; min-width: 56px; text-align: right; }
+@media (max-width: 440px) { .iconbtn { width: 34px; height: 34px; } .brand { font-size: 18px; gap: 6px; } .timer { min-width: 44px; font-size: 15px; } .topbar .in { gap: 0; } }
+
+/* mini logo grid */
+.logo { width: 26px; height: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--ink); border: 1px solid var(--ink); border-radius: 3px; overflow: hidden; }
+.logo i { background: var(--bg); font: 700 8px/1 var(--f-ui); font-style: normal; display: grid; place-items: center; color: var(--ink); }
+.logo i.b { background: var(--ink); }
+.logo.big { width: 72px; height: 72px; border-width: 2px; gap: 2px; border-radius: 6px; }
+.logo.big i { font-size: 20px; }
+
+/* home */
+.home, .page { max-width: 760px; margin: 0 auto; padding-block: 28px 48px; display: grid; gap: 20px; }
+.hero { background: var(--brand); color: var(--brand-ink); border-radius: 12px; padding: 36px 24px 32px; text-align: center; display: grid; justify-items: center; gap: 10px; }
+.hero h1 { font-family: var(--f-title); font-weight: 700; font-size: 44px; line-height: 1; margin: 6px 0 0; letter-spacing: -0.01em; text-wrap: balance; }
+.hero .tagline { font-size: 20px; margin: 0; max-width: 28ch; text-wrap: balance; }
+.hero .date { font-weight: 700; margin-top: 8px; }
+.hero .meta { font-size: 14px; }
+.hero .logo { --bg: #ffffff; --ink: #121212; }
+.pill { font: 600 16px var(--f-ui); border-radius: 999px; padding: 12px 28px; min-width: 150px; cursor: pointer; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); }
+.pill.ghost { background: transparent; color: var(--ink); }
+.pill.small { min-width: 0; padding: 8px 18px; font-size: 14px; }
+.hero .pill { background: #121212; color: #fff; border-color: #121212; margin-top: 8px; }
+.pill:disabled { opacity: .45; cursor: default; }
+.pill[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; border: 1px solid var(--line); border-radius: 12px; padding: 18px 8px; gap: 4px 0; }
+.stat b { display: block; font-size: 32px; font-weight: 700; line-height: 1.1; }
+.stat span { font-size: 12px; color: var(--muted); }
+.week { display: flex; justify-content: center; gap: 6px; margin-top: 14px; grid-column: 1 / -1; flex-wrap: wrap; }
+.day { width: 34px; display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
+.day i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: block; }
+.day.done i { background: var(--brand); border-color: var(--brand); }
+.day.today span { color: var(--ink); font-weight: 700; }
+.stats .links { grid-column: 1 / -1; display: flex; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.card { border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: grid; gap: 12px; min-width: 0; }
+.card h2 { font-family: var(--f-title); font-size: 24px; margin: 0; }
+.card p { margin: 0; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { font: 600 14px var(--f-ui); border: 0; background: transparent; color: var(--ink); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seg.tiny button { font-size: 12px; padding: 4px 10px; }
+.rules { color: var(--muted); font-size: 14px; }
+.rules summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.rules ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.page h1 { font-family: var(--f-title); font-size: 34px; margin: 0; }
+.page .lede { color: var(--muted); margin: -10px 0 0; }
+
+/* stats page */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tile { border: 1px solid var(--line); border-radius: 12px; padding: 14px; text-align: center; }
+.tile b { display: block; font-size: 28px; line-height: 1.1; }
+.tile span { font-size: 12px; color: var(--muted); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+td.num, th.num { text-align: right; }
+.empty { color: var(--muted); font-size: 14px; }
+
+/* calendar */
+.calhead { display: flex; align-items: center; gap: 8px; }
+.calhead h2 { margin-right: auto; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 480px; margin: 0 auto; }
+.cal .wd { text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; }
+.cal button, .cal .pad { aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 600 14px var(--f-ui); display: grid; place-items: center; position: relative; cursor: pointer; padding: 0; }
+.cal .pad { border: 0; cursor: default; }
+.cal button:disabled { color: var(--line); cursor: default; }
+.cal button.started { border-color: var(--brand); border-width: 2px; }
+.cal button.done { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.cal button.today { outline: 2px solid var(--ink); outline-offset: 1px; }
+.cal button small { position: absolute; bottom: 3px; font-size: 9px; font-weight: 700; letter-spacing: .04em; opacity: .75; }
+.cal button .star { position: absolute; top: 2px; right: 4px; font-size: 11px; color: var(--gold); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); vertical-align: -2px; margin-right: 4px; }
+.legend i.d { background: var(--brand); border-color: var(--brand); } .legend i.s { border: 2px solid var(--brand); }
+
+/* game */
+.game { max-width: 1120px; margin: 0 auto; padding-block: 16px 40px; }
+.gamehead { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-bottom: 12px; }
+.gamehead h2 { font-family: var(--f-title); font-size: 24px; margin: 0; }
+.gamehead span { color: var(--muted); }
+.gamehead .tag { font-size: 12px; font-weight: 600; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
+.spread { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 820px) { .spread { grid-template-columns: minmax(0, 1fr); } .bank { max-height: 42vh; overflow-y: auto; overscroll-behavior: contain; } }
+
+.cluebar { background: var(--word); color: var(--ink); border-radius: 4px; padding: 10px 14px; font-weight: 600; margin-bottom: 10px; min-height: 44px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cluebar .msg { font-weight: 500; }
+.cluebar .mode { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.msg.bad { color: var(--bad); } .msg.good { color: var(--good); }
+.board { display: grid; grid-template-columns: repeat(var(--n, 13), minmax(0, 1fr)); grid-template-rows: repeat(var(--n, 13), minmax(0, 1fr));
+  width: 100%; max-width: 600px; aspect-ratio: 1; background: var(--gridline); border: 3px solid var(--gridline); gap: 2px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.cell { border: 0; display: grid; place-items: center; padding: 0; min-width: 0; min-height: 0; overflow: hidden; position: relative;
+  font: 500 clamp(11px, calc(46vw / var(--n, 13)), calc(300px / var(--n, 13))) / 1 var(--f-ui); background: var(--cellbg); color: var(--ink); cursor: pointer; }
+.cell.blk { background: var(--block); cursor: default; }
+.cell.in { background: var(--word); }
+.cell.cur { background: var(--cursor); }
+.cell.given { color: var(--given); }
+.cell.wrong { color: var(--bad); }
+body.cb .cell.wrong { text-decoration: underline 3px; text-underline-offset: 3px; }
+.cell.draft { color: var(--draft); }
+.cell .notes { position: absolute; inset: 2px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 2px; font-size: clamp(7px, calc(17vw / var(--n, 13)), calc(110px / var(--n, 13))); line-height: 1.05; color: var(--note); font-weight: 600; letter-spacing: .02em; }
+.cell.flash { animation: flash .6s ease 2; }
+.cell.pop { animation: pop .28s ease-out; }
+.cell.ripple { animation: ripple .55s ease-out both; }
+.cell:focus-visible { outline: 3px solid var(--given); outline-offset: -3px; }
+@keyframes flash { 50% { background: var(--cursor); } }
+@keyframes pop { 0% { transform: scale(.88); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes ripple { 0% { background: var(--cellbg); } 35% { background: var(--brand); transform: scale(1.08); } 100% { background: var(--cellbg); transform: scale(1); } }
+
+.side { min-width: 0; display: grid; gap: 14px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); align-items: center; }
+.tools .pill { min-width: 0; padding: 8px 18px; font-size: 14px; }
+.bankbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+
+.group { transition: opacity .3s; }
+.group.complete { opacity: .4; }
+.group.complete h3::after { content: "All placed ✓"; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--good); font-size: 12px; }
+.bank.remaining .num.used, .bank.remaining .group.complete { display: none; }
+.bank h3 { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 12px 0 4px; display: flex; gap: 8px; align-items: baseline; }
+.bank .group:first-child h3 { margin-top: 0; }
+.bank h3 small { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); font-size: 12px; }
+.bank h3.match { color: var(--given); }
+.nums { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.num { font: 500 14px var(--f-ui); letter-spacing: 0.04em; background: none; border: 1px solid transparent; color: var(--ink); padding: 2px 5px; border-radius: 4px; cursor: pointer; }
+.num:hover { border-color: var(--line); }
+.num.used { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; opacity: .5; }
+.num.fit { background: var(--word); }
+.num.nofit { opacity: .25; }
+.num.hl { border-color: var(--given); }
+
+/* pause + win overlays */
+.cover { position: absolute; inset: 0; background: var(--bg); display: grid; place-items: center; z-index: 3; text-align: center; }
+.cover .inner { display: grid; justify-items: center; gap: 12px; padding: 24px; }
+.cover h2 { font-family: var(--f-title); font-size: 32px; margin: 0; }
+.cover p { margin: 0; color: var(--muted); }
+.modal { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 70%, transparent); display: grid; place-items: center; z-index: 20; padding: 16px; overflow-y: auto; }
+.modal .box { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.18); padding: 28px 24px; width: min(440px, 100%); display: grid; justify-items: center; gap: 12px; text-align: center; }
+.modal h2 { font-family: var(--f-title); font-size: 34px; margin: 0; }
+.modal .big { font-size: 40px; font-weight: 800; line-height: 1; }
+.modal .row { justify-content: center; }
+.modal p { margin: 0; }
+.badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--gold) 20%, var(--bg)); color: var(--ink); border: 1px solid var(--gold); }
+.badge.plain { background: var(--soft); border-color: var(--line); font-weight: 600; }
+.share { width: 100%; text-align: left; background: var(--soft); border-radius: 8px; padding: 12px 14px; font: 500 13px/1.5 var(--f-ui); white-space: pre-wrap; margin: 0; user-select: all; -webkit-user-select: all; }
+.copied { font-size: 13px; color: var(--good); min-height: 1.2em; }
+
+.settings { position: absolute; right: 0; top: 52px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.14); padding: 14px 16px; display: grid; gap: 10px; width: 300px; max-width: calc(100vw - 32px); }
+.settings label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; font-size: 14px; }
+.settings small { display: block; color: var(--muted); font-size: 12px; }
+.relwrap { position: relative; }
+.theme-chip { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.55); color: #0f3d33; border-radius: 999px; padding: 3px 12px; }
+.minicard { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.minicard .logo { width: 48px; height: 48px; }
+.minicard .logo i { font-size: 13px; }
+@media (max-width: 560px) { .minicard { grid-template-columns: minmax(0, 1fr); } }
+.tutcard { background: var(--soft); border-color: transparent; }
+.coach { background: var(--soft); border-left: 4px solid var(--brand); border-radius: 4px; padding: 10px 14px; margin-bottom: 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.coach p { margin: 0; flex: 1 1 260px; }
+.coach b { font-family: var(--f-title); }
+.cell.coachmark { box-shadow: inset 0 0 0 3px var(--good); }
+.achs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.ach { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 2px; }
+.ach b { font-size: 14px; } .ach span { font-size: 12px; color: var(--muted); }
+.ach.got { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--bg)); }
+.ach.got b::before { content: "★ "; color: var(--gold); }
+.ach:not(.got) { opacity: .55; }
+.newach { display: grid; gap: 4px; width: 100%; }
+.newach div { border: 1px solid var(--gold); border-radius: 8px; padding: 6px 10px; font-size: 13px; background: color-mix(in srgb, var(--gold) 12%, var(--bg)); }
+.settings select { font: 500 14px var(--f-ui); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.settings .sep { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
+button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--given); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .cell.flash, .cell.pop, .cell.ripple { animation: none; } .cell.flash { background: var(--cursor); } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="in gut">
+    <button class="iconbtn" id="back" aria-label="Back to home" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <button class="brand" id="brand" aria-label="CrossDigits home"><span class="logo" aria-hidden="true"><i>4</i><i class="b"></i><i>7</i><i>0</i><i>2</i><i>9</i><i>1</i><i class="b"></i><i>3</i></span>CrossDigits</button>
+    <span class="timer" id="timer" hidden aria-label="Time">0:00</span>
+    <button class="iconbtn" id="pause" aria-label="Pause" hidden>
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+    <button class="iconbtn" id="statsBtn" aria-label="Stats">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="6" width="4" height="14" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1"/></svg>
+    </button>
+    <div class="relwrap">
+      <button class="iconbtn" id="gear" aria-label="Settings" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+      <div class="settings" id="settings" hidden>
+        <label><input type="checkbox" id="flag"><span>Flag mistakes as I go<small>Wrong numbers change color as soon as you place them.</small></span></label>
+        <label><input type="checkbox" id="showfit"><span>Show candidates<small>Highlights the bank numbers that still fit the selected entry.</small></span></label>
+        <label><input type="checkbox" id="sound"><span>Sound effects<small>Soft clicks when you place numbers, and a chime when you finish.</small></span></label>
+        <label><input type="checkbox" id="cb"><span>Colorblind-friendly colors<small>Uses blue, orange and purple instead of red and green, and underlines mistakes.</small></span></label>
+        <label><input type="checkbox" id="autopencil"><span>Auto-pencil button<small>Adds a button that pencils in every digit still possible. Using it counts as help.</small></span></label>
+        <label for="themeSel" style="align-items:center">Appearance <select id="themeSel"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <div class="sep"><span id="syncStatus">Progress is saved in this browser.</span><button class="pill ghost small" id="installBtn" hidden>Install as a desktop app</button></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="home gut" id="home">
+  <section class="hero">
+    <span class="logo big" aria-hidden="true"><i>4</i><i class="b"></i><i>7</i><i>0</i><i>2</i><i>9</i><i>1</i><i class="b"></i><i>3</i></span>
+    <h1>CrossDigits</h1>
+    <p class="tagline">Place every number in the grid. No clues, just crossings.</p>
+    <div class="date" id="today"></div>
+    <div class="meta" id="todaymeta"></div>
+    <span class="theme-chip" id="themeChip" hidden></span>
+    <button class="pill" id="playDaily">Play</button>
+  </section>
+
+  <section class="stats" aria-label="Daily stats">
+    <div class="stat"><b id="stStreak">0</b><span>Current streak</span></div>
+    <div class="stat"><b id="stMax">0</b><span>Max streak</span></div>
+    <div class="stat"><b id="stSolved">0</b><span>Dailies solved</span></div>
+    <div class="week" id="week"></div>
+    <div class="links"><button class="pill ghost small" id="goStats">All stats</button><button class="pill ghost small" id="goArchive">Past puzzles</button></div>
+  </section>
+
+  <section class="card tutcard" id="tutCard">
+    <h2>New here?</h2>
+    <p>A two-minute guided puzzle walks you through the moves.</p>
+    <div class="row"><button class="pill small" id="playTut">Start the tutorial</button></div>
+  </section>
+
+  <section class="card minicard">
+    <span class="logo big" aria-hidden="true"><i>8</i><i>1</i><i class="b"></i><i>2</i><i class="b"></i><i>5</i><i class="b"></i><i>6</i><i>3</i></span>
+    <div><h2>The Mini</h2><p id="miniMeta">A quick 7×7 puzzle, new every day.</p></div>
+    <button class="pill small" id="playMini">Play</button>
+  </section>
+
+  <section class="card">
+    <h2>Practice</h2>
+    <p>A fresh puzzle whenever you want one. It doesn't count toward your streak.</p>
+    <div class="row">
+      <div class="seg" id="segSize" role="group" aria-label="Grid size">
+        <button data-v="7">Mini 7×7</button><button data-v="9">Small 9×9</button><button data-v="11">Medium 11×11</button><button data-v="13">Large 13×13</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="seg" id="segLevel" role="group" aria-label="Difficulty">
+        <button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button>
+      </div>
+    </div>
+    <div class="row"><button class="pill" id="playPractice">New practice puzzle</button><button class="pill ghost" id="resumePractice" hidden>Continue practice</button></div>
+  </section>
+
+  <details class="rules">
+    <summary>How to play</summary>
+    <ul>
+      <li>Every number in the bank goes in the grid exactly once, across or down.</li>
+      <li>Click a square to select the entry through it. Click it again to switch between across and down.</li>
+      <li>Type the number, or click it in the bank. Digits already in the grid from crossing entries have to match.</li>
+      <li>Turn on Pencil (or press P) to jot small possible digits in a square without committing to a number. Auto-pencil, if you switch it on in settings, fills them in for you.</li>
+      <li><button class="pill ghost small" id="playTut2">Play the tutorial</button></li>
+      <li>Use the digits you've placed to work out where the rest go. You never need to guess.</li>
+      <li>Numbers are 3 to 8 digits long, with at most four 7-digit and four 8-digit numbers. Easy starts with one number placed. Medium and Hard start empty: you'll need to compare what crossing entries could hold to get going, and Hard needs that over and over.</li>
+      <li>Each week has a theme. Some weeks use any digit; others have no zeros, only 1 to 6, or extra sevens.</li>
+      <li>The daily puzzle gets harder through the week: Easy Monday and Tuesday, Medium Wednesday and Thursday, Hard Friday to Sunday. Solve it on the day to keep your streak. Past puzzles can be played any time but don't count toward it.</li>
+    </ul>
+  </details>
+</main>
+
+<main class="page gut" id="stats" hidden>
+  <h1>Stats</h1>
+  <p class="lede" id="statsLede">Saved in this browser.</p>
+  <div class="tiles" id="tiles"></div>
+  <section class="card">
+    <h2>Times by puzzle type</h2>
+    <div class="tablewrap" id="byType"></div>
+  </section>
+  <section class="card">
+    <h2>Achievements</h2>
+    <div class="achs" id="achs"></div>
+  </section>
+  <section class="card">
+    <h2>Recent solves</h2>
+    <div class="tablewrap" id="recent"></div>
+  </section>
+</main>
+
+<main class="page gut" id="archive" hidden>
+  <h1>Past puzzles</h1>
+  <p class="lede">Play any daily you missed. These don't count toward your streak.</p>
+  <section class="card">
+    <div class="calhead">
+      <h2 id="calTitle"></h2>
+      <button class="iconbtn" id="calPrev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="iconbtn" id="calNext" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="legend"><span><i class="d"></i>Solved</span><span><i class="s"></i>Started</span><span>★ Solved with no hints or checks</span><span>E, M, H: Easy, Medium, Hard</span></div>
+  </section>
+</main>
+
+<main class="game gut" id="game" hidden>
+  <div class="gamehead"><h2 id="gTitle">Daily</h2><span id="gSub"></span><span class="tag" id="gTag" hidden></span></div>
+  <div class="spread">
+    <section>
+      <div class="coach" id="coach" hidden><p id="coachText"></p><button class="pill small" id="coachShow">Show me</button></div>
+      <div class="cluebar"><span id="slotlabel">Click a square to pick an entry</span><span class="msg" id="msg" role="status"></span><span class="mode" id="pencilTag" hidden>Pencil</span></div>
+      <div class="board" id="board" role="grid" aria-label="Puzzle grid"></div>
+    </section>
+    <section class="side">
+      <div class="tools">
+        <button class="pill ghost" id="pencil" aria-pressed="false" title="Pencil marks (P)">Pencil</button>
+        <button class="pill ghost" id="autoBtn" hidden title="Pencil in every digit still possible">Auto-pencil</button>
+        <button class="pill ghost" id="hint">Hint</button>
+        <button class="pill ghost" id="check">Check</button>
+        <button class="pill ghost" id="undo">Undo</button>
+        <button class="pill ghost" id="erase">Remove number</button>
+      </div>
+      <div class="bankbar">
+        <span id="bankCount"></span>
+        <div class="seg tiny" id="segBank" role="group" aria-label="Bank view"><button data-v="all">All numbers</button><button data-v="left">Remaining only</button></div>
+      </div>
+      <div class="bank" id="bank" aria-label="Number bank"></div>
+    </section>
+    <div class="cover" id="paused" hidden>
+      <div class="inner">
+        <h2>Paused</h2>
+        <p id="pausedTime"></p>
+        <button class="pill" id="resume">Resume</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="modal" id="win" hidden role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="box">
+    <span class="logo big" aria-hidden="true"><i>4</i><i class="b"></i><i>7</i><i>0</i><i>2</i><i>9</i><i>1</i><i class="b"></i><i>3</i></span>
+    <h2 id="winTitle">Solved!</h2>
+    <div class="big" id="winTime">0:00</div>
+    <span class="badge" id="winBadge"></span>
+    <p id="winNote"></p>
+    <div class="newach" id="newAch"></div>
+    <pre class="share" id="shareText"></pre>
+    <div class="row"><button class="pill" id="copyShare">Copy result</button></div>
+    <div class="copied" id="copied" role="status"></div>
+    <div class="row"><button class="pill ghost small" id="winHome">Back to home</button><button class="pill ghost small" id="winStats">See stats</button><button class="pill ghost small" id="winMore">Practice puzzle</button></div>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const LEVELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- storage (this browser only) ----------
+  const KEY = 'cd3';
+  const DEFAULTS = { flag: false, showfit: false, sound: false, cb: false, remaining: false, autopencil: false, theme: 'system' };
+  const fresh = () => ({ settings: { ...DEFAULTS }, daily: {}, mini: {}, practice: null, pick: { N: 13, level: 'easy' }, log: [], ach: {}, tutorialDone: false, updatedAt: 0 });
+  const normalize = s => { const f = fresh(); return { ...f, ...s, settings: { ...DEFAULTS, ...(s.settings || {}) }, daily: s.daily || {}, mini: s.mini || {}, log: s.log || [], ach: s.ach || {}, pick: s.pick || f.pick }; };
+  let S = fresh();
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) S = normalize(s); } catch {}
+  const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+  const persist = () => { S.updatedAt = Date.now(); saveLocal(); pushSoon(); };
+
+  // ---------- sync to the viewer's Claude account (private per person), when available ----------
+  let cloudRef = null, pushing = false, pushAgain = false, pushTimer = null;
+  function trimForCloud(s) {
+    const c = JSON.parse(JSON.stringify(s));
+    c.log = c.log.slice(-400);
+    const old = dkey(addDays(new Date(), -90));
+    for (const box of [c.daily, c.mini]) for (const k in box) if (k < old && box[k].done) { delete box[k].placed; delete box[k].notes; }
+    return c;
+  }
+  function pushSoon() {
+    if (!cloudRef) return;
+    clearTimeout(pushTimer); pushTimer = setTimeout(push, 2500);
+  }
+  async function push() {
+    if (!cloudRef) return;
+    if (pushing) { pushAgain = true; return; }
+    pushing = true;
+    try { await cloudRef.set({ json: JSON.stringify(trimForCloud(S)), updatedAt: S.updatedAt }); setSync('Synced with your Claude account.'); }
+    catch (e) { setSync(e && e.code === 'quota_exceeded' ? 'Sync is full. Progress is still saved in this browser.' : 'Sync paused. Progress is saved in this browser.'); }
+    pushing = false;
+    if (pushAgain) { pushAgain = false; pushSoon(); }
+  }
+  const setSync = txt => { $('syncStatus').textContent = txt; $('statsLede').textContent = txt.startsWith('Synced') ? 'Synced with your Claude account, so it follows you to any device where you open CrossDigits.' : 'Saved in this browser.'; };
+  function pickRec(a, b) {
+    if (!a) return b; if (!b) return a;
+    if (a.done !== b.done) return a.done ? a : b;
+    return (b.elapsed || 0) > (a.elapsed || 0) ? b : a;
+  }
+  const logKey = e => e.id || `${e.date}|${e.kind}|${e.N}|${e.level}|${e.time}`;
+  function merge(a, b) { // combine this browser's state with the account's
+    const newer = (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a;
+    const out = { ...newer, settings: { ...newer.settings }, daily: {}, mini: {}, ach: { ...b.ach, ...a.ach } };
+    for (const box of ['daily', 'mini']) for (const k of new Set([...Object.keys(a[box]), ...Object.keys(b[box])])) out[box][k] = pickRec(a[box][k], b[box][k]);
+    const seen = new Map(); [...a.log, ...b.log].forEach(e => seen.set(logKey(e), e));
+    out.log = [...seen.values()].sort((x, y) => (x.ts || 0) - (y.ts || 0) || (x.date < y.date ? -1 : 1));
+    for (const k in b.ach) if (a.ach[k] && a.ach[k] < b.ach[k]) out.ach[k] = a.ach[k];
+    out.tutorialDone = a.tutorialDone || b.tutorialDone;
+    out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+    return out;
+  }
+  async function initSync() {
+    try {
+      if (!window.claude) return;
+      const db = await claude.use('db'), user = await claude.use('user');
+      if (!db || !user) return;
+      const id = await user.id(); if (!id) return;
+      const ref = db.doc('data/users/' + id + '/state');
+      const snap = await ref.get();
+      if (snap.exists) { try { S = normalize(merge(S, normalize(JSON.parse(snap.data().json)))); } catch {} saveLocal(); }
+      cloudRef = ref; setSync('Synced with your Claude account.');
+      applySettings();
+      if (!$('home').hidden) renderHome(); else if (!$('stats').hidden) renderStats(); else if (!$('archive').hidden) renderCal();
+      push();
+    } catch { /* stay local */ }
+  }
+  // Phone / browser install (when running from the website rather than inside Claude)
+  function initWebInstall() {
+    const btn = $('installBtn');
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (standalone) return;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      btn.textContent = 'Install CrossDigits'; btn.hidden = false;
+      btn.onclick = async () => { e.prompt(); try { await e.userChoice; } catch {} btn.hidden = true; };
+    });
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      btn.textContent = 'Add to Home Screen'; btn.hidden = false;
+      btn.onclick = () => { btn.outerHTML = '<span>In Safari, tap the Share button, then <b>Add to Home Screen</b>.</span>'; };
+    }
+  }
+  async function initInstall() {
+    try {
+      if (!window.claude) return initWebInstall();
+      const desktop = await claude.use('desktop');
+      if (desktop && desktop.install && (await desktop.install.state()) === 'available') {
+        $('installBtn').hidden = false;
+        $('installBtn').onclick = () => desktop.install.request().then(r => { if (r === 'installed') $('installBtn').textContent = 'Installing…'; }).catch(() => {});
+      }
+    } catch {}
+  }
+
+  // ---------- dates ----------
+  const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const fromKey = k => new Date(k + 'T12:00');
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const dailyLevel = d => ['hard', 'easy', 'easy', 'medium', 'medium', 'hard', 'hard'][d.getDay()];
+  const dailySeed = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const DAILY_N = 13, MINI_N = 7;
+  const THEMES = [
+    { id: 'classic', name: 'Classic week', digits: '0123456789', blurb: 'Any digit can turn up.' },
+    { id: 'nozero', name: 'No Zeros week', digits: '123456789', blurb: 'There are no 0s anywhere in the grid.' },
+    { id: 'dice', name: 'Dice week', digits: '123456', blurb: 'Only the digits 1 to 6, like dice.' },
+    { id: 'sevens', name: 'Lucky Sevens week', digits: '0123456777777789', blurb: 'Sevens turn up far more often than usual.' },
+  ];
+  const weekTheme = d => { const w = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 10, 23)) / 864e5 / 7); return THEMES[((w % 4) + 4) % 4]; };
+  const dailyPuzzle = d => Engine.generate(dailySeed(d), DAILY_N, dailyLevel(d), weekTheme(d).digits);
+  const miniPuzzle = d => Engine.generate(dailySeed(d) * 10 + 7, MINI_N, 'medium');
+  const live = r => r && r.done && r.live !== false;   // solved on its own day (counts for the streak)
+
+  function streaks() {
+    let cur = 0, d = new Date();
+    if (!live(S.daily[dkey(d)])) d = addDays(d, -1);
+    while (live(S.daily[dkey(d)])) { cur++; d = addDays(d, -1); }
+    const days = Object.keys(S.daily).filter(k => live(S.daily[k])).sort();
+    let max = 0, run = 0, prev = null;
+    for (const k of days) { run = prev && dkey(addDays(prev, 1)) === k ? run + 1 : 1; max = Math.max(max, run); prev = fromKey(k); }
+    return { cur, max, solved: Object.keys(S.daily).filter(k => S.daily[k].done).length };
+  }
+
+  // ---------- sound (off unless turned on) ----------
+  let ac = null;
+  function tone(freq, dur, when = 0, type = 'sine', vol = 0.08) {
+    if (!S.settings.sound) return;
+    try {
+      ac ||= new (window.AudioContext || window.webkitAudioContext)();
+      const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch {}
+  }
+  const sfx = {
+    place: () => tone(660, 0.09, 0, 'triangle'),
+    auto: () => { tone(660, 0.08, 0, 'triangle'); tone(880, 0.1, 0.07, 'triangle'); },
+    error: () => tone(170, 0.16, 0, 'square', 0.04),
+    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, i * 0.12, 'triangle', 0.09)),
+  };
+
+  // ---------- game state ----------
+  let P, mode, dayKey, placed, notes, history, sel = null, dir = 'A', lastCell = null, draft = null;
+  let elapsed = 0, startTime = null, done = false, paused = false, hints = 0, checks = 0, assists = 0, pencil = false, newAchs = [];
+  const curElapsed = () => startTime === null ? elapsed : elapsed + (Date.now() - startTime);
+  const fmt = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+  const running = () => !$('game').hidden && !paused && !done && !document.hidden;
+  function syncClock() {
+    if (running() && startTime === null) startTime = Date.now();
+    if (!running() && startTime !== null) { elapsed = curElapsed(); startTime = null; }
+  }
+  const sig = () => P.bank.length + ':' + P.bank.slice(0, 4).join('-'); // detects saves from an older puzzle builder
+  function record() {
+    if (!P) return;
+    if (mode === 'tutorial') return;
+    const rec = { placed, notes, elapsed: curElapsed(), done, sig: sig(), hints, checks, assists };
+    if (mode === 'daily' || mode === 'mini') { const box = S[mode], old = box[dayKey] || {}; box[dayKey] = { ...rec, time: done ? elapsed : undefined, live: old.live }; }
+    else S.practice = { seed: P.seed, N: P.N, level: P.level, ...rec };
+    persist();
+  }
+
+  function startGame(kind, opts = {}) {
+    mode = kind; let saved = null;
+    $('gTag').hidden = true;
+    if (kind === 'daily') {
+      const d = opts.date ? fromKey(opts.date) : new Date();
+      dayKey = dkey(d); P = dailyPuzzle(d); P.theme = weekTheme(d).id;
+      saved = S.daily[dayKey];
+      const isToday = dayKey === dkey(new Date()), th = weekTheme(d);
+      $('gTitle').textContent = isToday ? 'Daily puzzle' : 'Past daily';
+      $('gSub').textContent = `${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} · ${LEVELS[P.level]} · ${P.N}×${P.N}` + (th.id !== 'classic' ? ` · ${th.name}` : '');
+      if (!isToday) { $('gTag').hidden = false; $('gTag').textContent = "Doesn't count toward your streak"; }
+    } else if (kind === 'mini') {
+      const d = new Date(); dayKey = dkey(d); P = miniPuzzle(d); saved = S.mini[dayKey];
+      $('gTitle').textContent = 'The Mini';
+      $('gSub').textContent = `${d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} · ${P.N}×${P.N}`;
+    } else if (kind === 'tutorial') {
+      P = Engine.generate(4242, MINI_N, 'easy');
+      $('gTitle').textContent = 'Tutorial';
+      $('gSub').textContent = 'A small guided puzzle';
+    } else {
+      if (opts.resume && S.practice) { P = Engine.generate(S.practice.seed, S.practice.N, S.practice.level); saved = S.practice; }
+      else P = Engine.generate(1 + Math.floor(Math.random() * 999999), S.pick.N, S.pick.level);
+      $('gTitle').textContent = 'Practice';
+      $('gSub').textContent = `${LEVELS[P.level]} · ${P.N}×${P.N} · #${P.seed}`;
+    }
+    if (saved && saved.sig !== sig() && !saved.done) saved = null;  // the puzzle changed under this save
+    if (saved && saved.sig !== sig() && saved.done) saved = { ...saved, placed: Object.fromEntries(P.solution.map((w, s) => [s, w])) };
+    placed = saved ? { ...saved.placed } : { ...P.givens };
+    notes = saved && saved.notes ? { ...saved.notes } : {};
+    elapsed = saved ? saved.elapsed || 0 : 0; done = !!(saved && saved.done);
+    hints = saved ? saved.hints || 0 : 0; checks = saved ? saved.checks || 0 : 0; assists = saved ? saved.assists || 0 : 0;
+    $('coach').hidden = kind !== 'tutorial'; $('autoBtn').hidden = !S.settings.autopencil || kind === 'tutorial';
+    history = []; sel = null; lastCell = null; draft = null; paused = false; startTime = null; pencil = false; $('pencil').setAttribute('aria-pressed', 'false'); $('pencilTag').hidden = true;
+    $('board').style.setProperty('--n', P.N);
+    buildBoard(); buildBank(); say('');
+    show('game'); render(); record(); coach();
+    if (done) showWin(true);
+  }
+
+  const VIEWS = ['home', 'game', 'stats', 'archive'];
+  function show(view) {
+    VIEWS.forEach(v => $(v).hidden = v !== view);
+    $('back').hidden = view === 'home';
+    $('timer').hidden = $('pause').hidden = view !== 'game';
+    $('paused').hidden = !paused;
+    if (view === 'home') renderHome();
+    if (view === 'stats') renderStats();
+    if (view === 'archive') renderCal();
+    syncClock(); tickNow();
+    window.scrollTo(0, 0);
+  }
+  function setPaused(p) {
+    if (done) return;
+    paused = p; syncClock(); $('paused').hidden = !p;
+    $('pausedTime').textContent = `Your time so far: ${fmt(curElapsed())}`;
+    $('pause').setAttribute('aria-label', p ? 'Resume' : 'Pause'); record();
+  }
+  function tickNow() { $('timer').textContent = fmt(curElapsed()); }
+
+  // ---------- home ----------
+  function renderHome() {
+    const d = new Date(), k = dkey(d), rec = S.daily[k];
+    $('today').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    $('todaymeta').textContent = `Today's puzzle: ${LEVELS[dailyLevel(d)]} · ${DAILY_N}×${DAILY_N}` + (rec?.done ? ` · solved in ${fmt(rec.time ?? rec.elapsed)}` : '');
+    $('playDaily').textContent = rec?.done ? 'See your solve' : rec && rec.elapsed > 1500 ? 'Continue' : 'Play';
+    const th = weekTheme(d); $('themeChip').hidden = false; $('themeChip').textContent = th.name; $('themeChip').title = th.blurb;
+    const mr = S.mini[k];
+    $('miniMeta').textContent = mr?.done ? `Solved today in ${fmt(mr.time ?? mr.elapsed)}. A new one tomorrow.` : 'A quick 7×7 puzzle, new every day.';
+    $('playMini').textContent = mr?.done ? 'See your solve' : mr && mr.elapsed > 1500 ? 'Continue' : 'Play';
+    $('tutCard').hidden = S.tutorialDone;
+    const st = streaks();
+    $('stStreak').textContent = st.cur; $('stMax').textContent = st.max; $('stSolved').textContent = st.solved;
+    const week = $('week'); week.innerHTML = '';
+    for (let i = 6; i >= 0; i--) {
+      const x = addDays(d, -i), el = document.createElement('div'), r = S.daily[dkey(x)];
+      el.className = 'day' + (live(r) ? ' done' : '') + (i === 0 ? ' today' : '');
+      el.innerHTML = `<i></i><span>${x.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>`;
+      el.title = x.toLocaleDateString() + (live(r) ? ': solved' : '');
+      week.appendChild(el);
+    }
+    document.querySelectorAll('#segSize button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.pick.N));
+    document.querySelectorAll('#segLevel button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.pick.level));
+    $('resumePractice').hidden = !(S.practice && !S.practice.done);
+  }
+
+  // ---------- achievements ----------
+  const ACHS = [
+    { id: 'first', name: 'First solve', desc: 'Finish any puzzle', test: c => c.log.length >= 1 },
+    { id: 'streak3', name: 'On a roll', desc: 'A 3-day daily streak', test: c => c.max >= 3 },
+    { id: 'streak7', name: 'Full week', desc: 'A 7-day daily streak', test: c => c.max >= 7 },
+    { id: 'streak30', name: 'Month of digits', desc: 'A 30-day daily streak', test: c => c.max >= 30 },
+    { id: 'clean10', name: 'Clean ten', desc: '10 solves with no help', test: c => c.log.filter(clean).length >= 10 },
+    { id: 'hardfast', name: 'Speed demon', desc: 'A Hard 13×13 in under 10 minutes', test: c => c.log.some(e => e.level === 'hard' && e.N === 13 && e.time < 600000) },
+    { id: 'easyfast', name: 'Quick start', desc: 'An Easy puzzle in under 3 minutes', test: c => c.log.some(e => e.level === 'easy' && e.N >= 9 && e.time < 180000) },
+    { id: 'minifast', name: 'Mini minute', desc: 'The Mini in under a minute', test: c => c.log.some(e => e.kind === 'mini' && e.time < 60000) },
+    { id: 'unassisted', name: 'Unassisted', desc: 'A Hard puzzle with no help', test: c => c.log.some(e => e.level === 'hard' && clean(e)) },
+    { id: 'sizes', name: 'Every size', desc: 'Solve a 9×9, an 11×11 and a 13×13', test: c => [9, 11, 13].every(N => c.log.some(e => e.N === N)) },
+    { id: 'archive5', name: 'Time traveler', desc: 'Finish 5 past dailies', test: c => c.log.filter(e => e.kind === 'archive').length >= 5 },
+    { id: 'themes', name: 'Theme hopper', desc: 'Solve dailies from 3 different weekly themes', test: c => new Set(c.log.filter(e => e.theme).map(e => e.theme)).size >= 3 },
+  ];
+  function checkAchievements() {
+    const st = streaks(), c = { log: S.log, max: st.max }, got = [];
+    for (const a of ACHS) if (!S.ach[a.id] && a.test(c)) { S.ach[a.id] = dkey(new Date()); got.push(a); }
+    return got;
+  }
+
+  // ---------- stats ----------
+  const clean = e => !e.hints && !e.checks && !e.assists;
+  function renderStats() {
+    const st = streaks(), L = S.log;
+    const tiles = [[L.length, 'Puzzles solved'], [st.cur, 'Current streak'], [st.max, 'Max streak'], [L.filter(clean).length, 'Clean solves']];
+    $('tiles').innerHTML = tiles.map(([v, t]) => `<div class="tile"><b>${v}</b><span>${t}</span></div>`).join('');
+    $('achs').innerHTML = ACHS.map(a => `<div class="ach${S.ach[a.id] ? ' got' : ''}"><b>${a.name}</b><span>${a.desc}${S.ach[a.id] ? ' · ' + fromKey(S.ach[a.id]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}</span></div>`).join('');
+    if (!L.length) {
+      $('byType').innerHTML = $('recent').innerHTML = '<p class="empty">Finish a puzzle and your times show up here.</p>';
+      return;
+    }
+    const rows = [];
+    for (const N of [7, 9, 11, 13]) for (const lv of ['easy', 'medium', 'hard']) {
+      const xs = L.filter(e => e.N === N && e.level === lv); if (!xs.length) continue;
+      const ts = xs.map(e => e.time);
+      rows.push(`<tr><td>${LEVELS[lv]} ${N}×${N}</td><td class="num">${xs.length}</td><td class="num">${fmt(Math.min(...ts))}</td><td class="num">${fmt(ts.reduce((a, b) => a + b, 0) / ts.length)}</td><td class="num">${Math.round(xs.filter(clean).length / xs.length * 100)}%</td></tr>`);
+    }
+    $('byType').innerHTML = `<table><thead><tr><th>Puzzle</th><th class="num">Solved</th><th class="num">Best</th><th class="num">Average</th><th class="num">Clean</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    const kinds = { daily: 'Daily', archive: 'Past daily', practice: 'Practice', mini: 'Mini' };
+    $('recent').innerHTML = `<table><thead><tr><th>Date</th><th>Type</th><th>Puzzle</th><th class="num">Time</th><th>Help used</th></tr></thead><tbody>${
+      L.slice(-12).reverse().map(e => `<tr><td>${fromKey(e.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</td><td>${kinds[e.kind]}</td><td>${LEVELS[e.level]} ${e.N}×${e.N}</td><td class="num">${fmt(e.time)}</td><td>${clean(e) ? '★ None' : helpText(e.hints, e.checks, e.assists)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  const helpText = (h, c, a) => [h ? `${h} hint${h > 1 ? 's' : ''}` : '', c ? `${c} check${c > 1 ? 's' : ''}` : '', a ? 'auto-pencil' : ''].filter(Boolean).join(', ');
+
+  // ---------- archive calendar ----------
+  let calMonth = new Date(); calMonth.setDate(1);
+  const FIRST = new Date(2026, 0, 1); // earliest archive month
+  function renderCal() {
+    const y = calMonth.getFullYear(), m = calMonth.getMonth(), today = new Date(), tk = dkey(today);
+    $('calTitle').textContent = calMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    $('calPrev').disabled = y === FIRST.getFullYear() && m === FIRST.getMonth();
+    $('calNext').disabled = y === today.getFullYear() && m === today.getMonth();
+    const cal = $('cal'); cal.innerHTML = '';
+    const sun = new Date(2026, 10, 1); // a Sunday, for weekday names
+    for (let i = 0; i < 7; i++) { const w = document.createElement('div'); w.className = 'wd'; w.textContent = addDays(sun, i).toLocaleDateString(undefined, { weekday: 'narrow' }); cal.appendChild(w); }
+    const first = new Date(y, m, 1);
+    for (let i = 0; i < first.getDay(); i++) { const p = document.createElement('div'); p.className = 'pad'; cal.appendChild(p); }
+    const days = new Date(y, m + 1, 0).getDate();
+    for (let d = 1; d <= days; d++) {
+      const date = new Date(y, m, d, 12), k = dkey(date), r = S.daily[k], b = document.createElement('button');
+      const future = k > tk;
+      b.type = 'button'; b.disabled = future;
+      b.className = (r?.done ? 'done' : r && r.elapsed > 1500 ? 'started' : '') + (k === tk ? ' today' : '');
+      b.innerHTML = `${d}<small>${future ? '' : LEVELS[dailyLevel(date)][0]}</small>${r?.done && !r.hints && !r.checks ? '<span class="star">★</span>' : ''}`;
+      b.setAttribute('aria-label', `${date.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}, ${LEVELS[dailyLevel(date)]}${r?.done ? ', solved' : ''}`);
+      if (!future) b.onclick = () => startGame('daily', { date: k });
+      cal.appendChild(b);
+    }
+  }
+  $('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); renderCal(); };
+  $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); renderCal(); };
+
+  // ---------- board ----------
+  function gridDigits() {
+    const g = Array(P.N * P.N).fill('');
+    for (const s in placed) P.slots[s].cells.forEach((x, k) => g[x] = P.bank[placed[s]][k]);
+    return g;
+  }
+  const slotsAt = x => P.slots.map((s, i) => s.cells.includes(x) ? i : -1).filter(i => i >= 0);
+  const usedSet = () => new Set(Object.values(placed));
+  const isGiven = s => P.givens[s] !== undefined;
+
+  function buildBoard() {
+    const b = $('board'); b.innerHTML = '';
+    P.black.forEach((blk, x) => {
+      const d = document.createElement(blk ? 'div' : 'button');
+      d.className = 'cell' + (blk ? ' blk' : ''); d.dataset.x = x;
+      if (!blk) { d.type = 'button'; d.addEventListener('click', () => pickCell(x)); }
+      b.appendChild(d);
+    });
+  }
+  function buildBank() {
+    const bank = $('bank'); bank.innerHTML = '';
+    const byLen = {}; P.bank.forEach((w, i) => (byLen[w.length] ||= []).push(i));
+    for (const len of Object.keys(byLen).sort((a, b) => a - b)) {
+      const grp = document.createElement('div'); grp.className = 'group'; grp.dataset.len = len;
+      const h = document.createElement('h3'); h.dataset.len = len; h.innerHTML = `${len} digits <small></small>`; grp.appendChild(h);
+      const wrap = document.createElement('div'); wrap.className = 'nums';
+      byLen[len].forEach(i => {
+        const n = document.createElement('button'); n.type = 'button'; n.className = 'num'; n.dataset.i = i;
+        n.textContent = P.bank[i]; n.addEventListener('click', () => pickNumber(i)); wrap.appendChild(n);
+      });
+      grp.appendChild(wrap); bank.appendChild(grp);
+    }
+  }
+
+  function render() {
+    const g = gridDigits(), selCells = sel === null ? [] : P.slots[sel].cells;
+    const givenCells = new Set(Object.keys(P.givens).flatMap(s => P.slots[s].cells));
+    const { flag, showfit } = S.settings;
+    const wrongCells = new Set(Object.keys(placed).filter(s => placed[s] !== P.solution[s]).flatMap(s => P.slots[s].cells));
+    document.querySelectorAll('.cell').forEach(el => {
+      const x = +el.dataset.x; if (P.black[x]) return;
+      const dr = draft && draft.slot === sel && draft.d[x];
+      const val = g[x] || dr || '';
+      if (val) el.textContent = val;
+      else if (notes[x]) el.innerHTML = `<span class="notes">${notes[x].split('').sort().join('')}</span>`;
+      else el.textContent = '';
+      el.classList.toggle('draft', !g[x] && !!dr);
+      el.classList.toggle('in', selCells.includes(x));
+      el.classList.toggle('cur', selCells.includes(x) && x === lastCell);
+      el.classList.toggle('given', givenCells.has(x));
+      el.classList.toggle('wrong', flag && wrongCells.has(x));
+    });
+    const used = usedSet(), counts = {};
+    document.querySelectorAll('.num').forEach(el => {
+      const i = +el.dataset.i, w = P.bank[i];
+      counts[w.length] ||= [0, 0]; counts[w.length][1]++; if (used.has(i)) counts[w.length][0]++;
+      el.classList.toggle('used', used.has(i));
+      const s = sel === null ? null : P.slots[sel];
+      const fitting = s && !used.has(i) && w.length === s.len && fitsGrid(w, s, g, sel);
+      el.classList.toggle('fit', !!(showfit && fitting));
+      el.classList.toggle('nofit', !!(showfit && s && !used.has(i) && !fitting));
+      el.classList.toggle('hl', sel !== null && placed[sel] === i);
+    });
+    document.querySelectorAll('.bank .group').forEach(grp => {
+      const [u, t] = counts[grp.dataset.len], h = grp.querySelector('h3');
+      h.querySelector('small').textContent = u === t ? '' : `${u} of ${t} placed`;
+      grp.classList.toggle('complete', u === t);
+      h.classList.toggle('match', sel !== null && P.slots[sel].len === +grp.dataset.len);
+    });
+    $('bankCount').textContent = `${used.size} of ${P.bank.length} numbers placed`;
+    $('bank').classList.toggle('remaining', S.settings.remaining);
+    document.querySelectorAll('#segBank button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'left') === S.settings.remaining)));
+    $('slotlabel').textContent = sel === null ? 'Click a square to pick an entry'
+      : `${P.slots[sel].len} digits ${P.slots[sel].dir === 'A' ? 'across' : 'down'}`;
+    $('erase').disabled = sel === null || placed[sel] === undefined || isGiven(sel) || done;
+    $('undo').disabled = !history.length || done;
+    $('hint').disabled = $('check').disabled = $('pencil').disabled = done;
+  }
+
+  function fitsGrid(w, s, g, si) {
+    const own = placed[si] !== undefined;
+    return s.cells.every((x, k) => {
+      if (!g[x]) return true;
+      if (own && !slotsAt(x).some(t => t !== si && placed[t] !== undefined)) return true;
+      return g[x] === w[k];
+    });
+  }
+
+  // ---------- input ----------
+  function setPencil(on) {
+    pencil = on; $('pencil').setAttribute('aria-pressed', String(on)); $('pencilTag').hidden = !on;
+    if (on) draft = null;
+    if (P) render();
+  }
+  function noteDigit(k) {
+    if (lastCell === null || done || paused) return;
+    if (gridDigits()[lastCell]) return say('That square already has a digit.', 'bad');
+    const cur = notes[lastCell] || '';
+    notes[lastCell] = cur.includes(k) ? cur.replace(k, '') : cur + k;
+    if (!notes[lastCell]) delete notes[lastCell];
+    say(''); render(); record();
+  }
+  function typeDigit(k) {
+    if (pencil) return noteDigit(k);
+    if (sel === null || done || paused) return;
+    const s = P.slots[sel];
+    if (placed[sel] !== undefined) { sfx.error(); return say(isGiven(sel) ? 'That entry holds the starter number.' : 'This entry is filled. Press Backspace to remove its number first.', 'bad'); }
+    if (!draft || draft.slot !== sel) draft = { slot: sel, d: {} };
+    const g = gridDigits(), pos = Math.max(0, s.cells.indexOf(lastCell)), x = s.cells[pos];
+    if (g[x] && g[x] !== k) { render(); sfx.error(); return say(`That square is already ${g[x]} from a crossing entry.`, 'bad'); }
+    if (!g[x]) draft.d[x] = k;
+    lastCell = s.cells[Math.min(pos + 1, s.len - 1)];
+    const word = s.cells.map(x => g[x] || draft.d[x] || '').join('');
+    if (word.length === s.len) {
+      const i = P.bank.findIndex((w, i) => w === word && !usedSet().has(i));
+      if (i < 0) { render(); sfx.error(); return say(`${word} isn't in the bank, or it's already used.`, 'bad'); }
+      draft = null; return pickNumber(i);
+    }
+    say(''); render();
+  }
+  function backDigit() {
+    if (pencil && lastCell !== null && notes[lastCell]) { delete notes[lastCell]; render(); record(); return true; }
+    if (sel === null || !draft || draft.slot !== sel || !Object.keys(draft.d).length) return false;
+    const typed = P.slots[sel].cells.filter(x => draft.d[x]), last = typed[typed.length - 1];
+    delete draft.d[last]; lastCell = last; say(''); render(); return true;
+  }
+  function selectSlot(s, cell) {
+    sel = s; dir = P.slots[s].dir; lastCell = cell;
+    const bank = $('bank'), h = bank.querySelector(`.group[data-len="${P.slots[s].len}"]`);
+    if (h && bank.scrollHeight > bank.clientHeight + 4)
+      bank.scrollTo({ top: bank.scrollTop + h.getBoundingClientRect().top - bank.getBoundingClientRect().top - 14, behavior: reduceMotion() ? 'auto' : 'smooth' });
+  }
+  function pickCell(x) {
+    if (done || paused) return;
+    const opts = slotsAt(x); if (!opts.length) return;
+    if (lastCell === x && opts.length > 1) dir = dir === 'A' ? 'D' : 'A';
+    const s = opts.find(i => P.slots[i].dir === dir) ?? opts[0];
+    selectSlot(s, x); say(''); render();
+  }
+  function pickNumber(i) {
+    if (done || paused) return;
+    if (usedSet().has(i)) {
+      const s = +Object.keys(placed).find(k => placed[k] === i);
+      selectSlot(s, P.slots[s].cells[0]); render(); flash(P.slots[s].cells);
+      return say(isGiven(s) ? 'That one was given to start you off.' : 'Already placed. Remove it to move it.');
+    }
+    if (sel === null) return say('Pick an entry in the grid first.', 'bad');
+    const s = P.slots[sel], w = P.bank[i];
+    if (isGiven(sel)) { sfx.error(); return say('That entry holds the starter number.', 'bad'); }
+    if (w.length !== s.len) { sfx.error(); return say(`That entry needs a ${s.len}-digit number.`, 'bad'); }
+    if (!fitsGrid(w, s, gridDigits(), sel)) { sfx.error(); return say(`${w} clashes with a crossing digit.`, 'bad'); }
+    history.push({ ...placed }); placed[sel] = i; draft = null; say('');
+    const before = new Set(Object.keys(placed));
+    const extra = autoComplete();
+    if (extra.length) say(`That also completed ${extra.map(w => P.bank[w]).join(', ')}, so ${extra.length > 1 ? "they're" : "it's"} crossed off too.`);
+    render(); record();
+    const popCells = new Set(P.slots[sel].cells);
+    Object.keys(placed).filter(k => !before.has(k)).forEach(k => P.slots[k].cells.forEach(x => popCells.add(x)));
+    pop([...popCells]); extra.length ? sfx.auto() : sfx.place();
+    coach(); checkDone();
+  }
+  // Entries that crossings have filled in completely count as placed when they spell an unused bank number.
+  function autoComplete() {
+    const added = []; let again = true;
+    while (again) {
+      again = false;
+      const g = gridDigits(), used = usedSet();
+      P.slots.forEach((s, si) => {
+        if (placed[si] !== undefined || s.cells.some(x => !g[x])) return;
+        const word = s.cells.map(x => g[x]).join('');
+        const i = P.bank.findIndex((w, k) => w === word && !used.has(k));
+        if (i >= 0) { placed[si] = i; used.add(i); added.push(i); again = true; }
+      });
+    }
+    return added;
+  }
+  function say(t, kind) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (kind ? ' ' + kind : ''); }
+  function anim(cells, cls) { cells.forEach(x => { const el = $('board').children[x]; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }); }
+  const flash = cells => anim(cells, 'flash');
+  const pop = cells => anim(cells, 'pop');
+
+  // ---------- tutorial coach ----------
+  let coachMove = null;
+  function coach() {
+    $('board').querySelectorAll('.coachmark').forEach(el => el.classList.remove('coachmark'));
+    coachMove = null;
+    if (mode !== 'tutorial' || done) return;
+    const good = {}; for (const s in placed) if (placed[s] === P.solution[s]) good[s] = placed[s];
+    if (Object.keys(good).length !== Object.keys(placed).length) {
+      $('coachText').innerHTML = '<b>Oops.</b> One of your numbers is in the wrong entry. Press Check to see which, then Undo or Remove it.';
+      $('coachShow').hidden = true; return;
+    }
+    const m = Engine.findMove(P, good) || Engine.deepForced(P, good);
+    if (!m) return;
+    coachMove = m; $('coachShow').hidden = false;
+    P.slots[m.slot].cells.forEach(x => $('board').children[x].classList.add('coachmark'));
+    const s = P.slots[m.slot], n = Object.keys(placed).length - Object.keys(P.givens).length;
+    const intro = n === 0 ? '<b>Welcome!</b> Every number in the bank goes in the grid once, across or down. The blue number is your starter. Crossing entries share squares, so its digits tell you what fits next. ' : n === 1 ? '<b>Nice.</b> Each number you place gives new digits to the entries crossing it. ' : n < 4 ? '<b>Keep going.</b> ' : '';
+    const how = m.why === 'slot' ? `The outlined entry has ${s.len} digits, and only one ${s.len}-digit number in the bank matches the digits already in it. Click the entry and type that number, or click it in the bank.`
+      : m.why === 'number' ? `${P.bank[m.word]} only fits in one place: the outlined entry. Click the entry, then click ${P.bank[m.word]} in the bank.`
+      : 'Look at the outlined entry and the entries crossing it. Only one number works for all of them.';
+    $('coachText').innerHTML = intro + how;
+  }
+  $('coachShow').onclick = () => { if (!coachMove) return; selectSlot(coachMove.slot, P.slots[coachMove.slot].cells[0]); render(); flash(P.slots[coachMove.slot].cells); $('board').children[P.slots[coachMove.slot].cells[0]].focus(); };
+
+  // ---------- auto-pencil ----------
+  function autoPencil() {
+    if (done || paused) return;
+    const g = gridDigits(), used = usedSet(), poss = {};
+    P.slots.forEach((s, si) => {
+      if (placed[si] !== undefined) return;
+      const cands = P.bank.filter((w, i) => !used.has(i) && w.length === s.len && fitsGrid(w, s, g, si));
+      s.cells.forEach((x, k) => { if (g[x]) return; const ds = new Set(cands.map(w => w[k])); poss[x] = poss[x] ? new Set([...poss[x]].filter(d => ds.has(d))) : ds; });
+    });
+    notes = {}; for (const x in poss) if (poss[x].size) notes[x] = [...poss[x]].sort().join('');
+    assists++; render(); record();
+    say('Penciled in every digit that could still go in each empty square.');
+  }
+  $('autoBtn').onclick = autoPencil;
+
+  function checkDone() {
+    if (Object.keys(placed).length !== P.slots.length) return;
+    if (P.slots.every((_, s) => placed[s] === P.solution[s])) {
+      done = true; syncClock(); sel = null; lastCell = null;
+      const today = dkey(new Date());
+      if (mode === 'daily' || mode === 'mini') { S[mode][dayKey] = { ...(S[mode][dayKey] || {}), live: dayKey === today }; }
+      if (mode === 'tutorial') S.tutorialDone = true;
+      else S.log.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(), date: today,
+        kind: mode === 'daily' ? (dayKey === today ? 'daily' : 'archive') : mode, N: P.N, level: P.level, time: elapsed, hints, checks, assists, theme: P.theme });
+      newAchs = mode === 'tutorial' ? [] : checkAchievements();
+      render(); record(); persist(); $('coach').hidden = true;
+      // finish ripple, then the result card
+      const cells = [...$('board').children].filter(el => !el.classList.contains('blk'));
+      const delay = reduceMotion() ? 0 : 35;
+      cells.forEach(el => { const x = +el.dataset.x; el.style.animationDelay = `${(Math.floor(x / P.N) + x % P.N) * delay}ms`; el.classList.remove('ripple'); void el.offsetWidth; el.classList.add('ripple'); });
+      sfx.win();
+      setTimeout(() => { cells.forEach(el => { el.style.animationDelay = ''; el.classList.remove('ripple'); }); showWin(false); }, reduceMotion() ? 0 : (2 * P.N) * delay + 600);
+    } else { sfx.error(); say('The grid is full but some numbers are in the wrong entries. Try Check.', 'bad'); }
+  }
+  function shareText() {
+    const d = mode === 'daily' ? fromKey(dayKey) : new Date();
+    const day = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    const head = mode === 'daily' ? `CrossDigits · ${day}` : mode === 'mini' ? `CrossDigits Mini · ${day}` : 'CrossDigits · Practice';
+    const help = !hints && !checks && !assists ? '⭐ No help used' : `💡 ${helpText(hints, checks, assists)}`;
+    const lines = [head, `${mode === 'mini' ? '' : LEVELS[P.level] + ' '}${P.N}×${P.N} · ⏱ ${fmt(elapsed)}`, help];
+    if (mode === 'daily' && live(S.daily[dayKey])) lines.push(`🔥 ${streaks().cur}-day streak`);
+    return lines.join('\n');
+  }
+  function showWin(again) {
+    $('winTime').textContent = fmt(elapsed);
+    $('winTitle').textContent = again ? 'Already solved' : 'Solved!';
+    const isClean = !hints && !checks && !assists;
+    $('winBadge').className = 'badge' + (isClean ? '' : ' plain');
+    $('winBadge').textContent = isClean ? '★ Clean solve: no help used' : `Help used: ${helpText(hints, checks, assists)}`;
+    $('newAch').innerHTML = '';
+    if (!again) newAchs.forEach(a => { const el = document.createElement('div'); el.textContent = `★ Achievement unlocked: ${a.name}`; $('newAch').appendChild(el); });
+    $('shareText').hidden = $('copyShare').hidden = mode === 'tutorial';
+    if (mode === 'tutorial') {
+      $('winTitle').textContent = 'Tutorial complete!';
+      $('winNote').textContent = "That's the whole game: use what's filled in to work out what goes next. Try today's daily or the Mini.";
+    } else if (mode === 'mini') {
+      $('winNote').textContent = 'A new Mini arrives tomorrow.';
+    } else if (mode === 'daily') {
+      const st = streaks();
+      $('winNote').textContent = live(S.daily[dayKey]) ? `Daily streak: ${st.cur} day${st.cur === 1 ? '' : 's'}. Come back tomorrow for a new puzzle.` : 'Past dailies don\'t change your streak.';
+    } else $('winNote').textContent = `${LEVELS[P.level]} ${P.N}×${P.N} practice puzzle.`;
+    $('shareText').textContent = shareText(); $('copied').textContent = '';
+    $('win').hidden = false; (mode === 'tutorial' ? $('winHome') : $('copyShare')).focus();
+  }
+  $('copyShare').onclick = () => {
+    const t = $('shareText').textContent;
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents($('shareText')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copied').textContent = 'Selected. Press Ctrl+C or ⌘C to copy.'; };
+    try { navigator.clipboard.writeText(t).then(() => $('copied').textContent = 'Copied. Paste it anywhere.', fallback); } catch { fallback(); }
+  };
+
+  // ---------- buttons ----------
+  $('erase').onclick = () => { if (sel === null || placed[sel] === undefined || isGiven(sel) || done) return; history.push({ ...placed }); delete placed[sel]; render(); record(); coach(); };
+  $('undo').onclick = () => { if (history.length && !done) { placed = history.pop(); render(); record(); coach(); } };
+  $('check').onclick = () => {
+    if (done) return;
+    if (mode !== 'tutorial') checks++; record();
+    const wrong = Object.keys(placed).filter(s => placed[s] !== P.solution[s]);
+    if (!wrong.length) return say(`All ${Object.keys(placed).length} placed numbers are right so far.`, 'good');
+    flash(wrong.flatMap(s => P.slots[s].cells)); sfx.error();
+    say(`${wrong.length} number${wrong.length > 1 ? 's are' : ' is'} in the wrong entry (flashing).`, 'bad');
+  };
+  $('hint').onclick = () => {
+    if (done || paused) return;
+    const good = {}; for (const s in placed) if (placed[s] === P.solution[s]) good[s] = placed[s];
+    if (Object.keys(good).length !== Object.keys(placed).length) return $('check').onclick();
+    const m = Engine.findMove(P, good) || Engine.deepForced(P, good);
+    if (!m) return say('No sure move from here. Try Check to find a wrong number.');
+    if (mode !== 'tutorial') hints++; record();
+    selectSlot(m.slot, P.slots[m.slot].cells[0]); render(); flash(P.slots[m.slot].cells);
+    say(m.why === 'slot' ? `Only one ${P.slots[m.slot].len}-digit number fits this entry.` : m.why === 'number' ? `${P.bank[m.word]} fits in only one place. Find it.` : 'Compare this entry with the entries crossing it: only one number works for all of them.');
+  };
+  $('pencil').onclick = () => setPencil(!pencil);
+  $('pause').onclick = () => setPaused(!paused);
+  $('resume').onclick = () => setPaused(false);
+  const goHome = () => { record(); $('win').hidden = true; show('home'); };
+  $('back').onclick = goHome; $('brand').onclick = goHome;
+  $('statsBtn').onclick = () => { record(); $('win').hidden = true; show('stats'); };
+  $('goStats').onclick = () => show('stats');
+  $('goArchive').onclick = () => { calMonth = new Date(); calMonth.setDate(1); show('archive'); };
+  $('playDaily').onclick = () => startGame('daily');
+  $('playMini').onclick = () => startGame('mini');
+  $('playTut').onclick = $('playTut2').onclick = () => startGame('tutorial');
+  $('playPractice').onclick = () => startGame('practice');
+  $('resumePractice').onclick = () => startGame('practice', { resume: true });
+  $('winHome').onclick = goHome;
+  $('winStats').onclick = () => { $('win').hidden = true; show('stats'); };
+  $('winMore').onclick = () => { $('win').hidden = true; startGame('practice'); };
+  document.querySelectorAll('#segSize button').forEach(b => b.onclick = () => { S.pick.N = +b.dataset.v; persist(); renderHome(); });
+  document.querySelectorAll('#segLevel button').forEach(b => b.onclick = () => { S.pick.level = b.dataset.v; persist(); renderHome(); });
+  document.querySelectorAll('#segBank button').forEach(b => b.onclick = () => { S.settings.remaining = b.dataset.v === 'left'; persist(); render(); });
+  $('gear').onclick = () => { const s = $('settings'); s.hidden = !s.hidden; $('gear').setAttribute('aria-expanded', String(!s.hidden)); };
+  document.addEventListener('click', e => { if (!e.target.closest('.relwrap')) { $('settings').hidden = true; $('gear').setAttribute('aria-expanded', 'false'); } });
+  for (const k of ['flag', 'showfit', 'sound', 'cb', 'autopencil']) {
+    $(k).onchange = () => { S.settings[k] = $(k).checked; persist(); applySettings(); if (P && !$('game').hidden) render(); if (k === 'sound' && $(k).checked) sfx.place(); };
+  }
+  $('themeSel').onchange = () => { S.settings.theme = $('themeSel').value; persist(); applySettings(); };
+  const hostTheme = document.documentElement.getAttribute('data-theme');
+  function applySettings() {
+    for (const k of ['flag', 'showfit', 'sound', 'cb', 'autopencil']) $(k).checked = S.settings[k];
+    $('themeSel').value = S.settings.theme;
+    document.body.classList.toggle('cb', S.settings.cb);
+    const th = S.settings.theme === 'system' ? hostTheme : S.settings.theme;
+    if (th) document.documentElement.setAttribute('data-theme', th); else document.documentElement.removeAttribute('data-theme');
+    $('autoBtn').hidden = !S.settings.autopencil || mode === 'tutorial' || !P;
+  }
+  applySettings();
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { $('settings').hidden = true; if (!$('win').hidden) goHome(); return; }
+    if ($('game').hidden || !P || done || paused || e.target.closest('select, input, summary')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const mv = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+    if (mv) {
+      e.preventDefault();
+      let x = lastCell ?? P.black.indexOf(0), r = Math.floor(x / P.N), c = x % P.N;
+      do { r += mv[0]; c += mv[1]; } while (r >= 0 && c >= 0 && r < P.N && c < P.N && P.black[r * P.N + c]);
+      if (r < 0 || c < 0 || r >= P.N || c >= P.N) return;
+      const nx = r * P.N + c, opts = slotsAt(nx), s = opts.find(i => P.slots[i].dir === (mv[0] ? 'D' : 'A')) ?? opts[0];
+      if (s !== undefined) selectSlot(s, nx); else lastCell = nx;
+      render(); $('board').children[nx].focus();
+    } else if (e.key === ' ' && lastCell !== null) { e.preventDefault(); pickCell(lastCell); }
+    else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); setPencil(!pencil); }
+    else if (/^[0-9]$/.test(e.key)) { e.preventDefault(); typeDigit(e.key); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); if (!backDigit()) $('erase').onclick(); }
+  });
+
+  setInterval(() => { if (!$('game').hidden) tickNow(); }, 500);
+  document.addEventListener('visibilitychange', () => { syncClock(); record(); });
+  window.addEventListener('pagehide', record);
+
+  show('home');
+  initSync(); initInstall();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
