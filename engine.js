@@ -5,7 +5,10 @@ const Engine = (() => {
     return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
       t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   }
-  const MIN = 3, MAX = 8, LONG_CAP = 4;
+  const MIN = 3, MAX = 8;
+  // Most entries of each long length in 11x11 and 13x13 grids (book pages: 4-6 sixes, 2-4 sevens, no eights;
+  // eights come in symmetric pairs, so 2 means at most one pair)
+  const CAP = { 6: 6, 7: 4, 8: 2 };
 
   // Find runs of white cells. Returns list of {dir, r, c, len, cells:[idx]}
   function findRuns(black, N, minLen = 1) {
@@ -45,7 +48,7 @@ const Engine = (() => {
   //  - blocks are mostly single squares or short bars scattered through the middle,
   //    not big black chunks along the edges
   //  - the mix of entry lengths is close to the book's (lots of 3s and 4s, a few long ones)
-  const TARGET = { 3: .31, 4: .37, 5: .16, 6: .09, 7: .05, 8: .02 };  // counted from Steve's book pages
+  const TARGET = { 3: .32, 4: .35, 5: .17, 6: .09, 7: .06, 8: .01 };  // counted from Steve's 4 book pages (244 entries)
   function patternCost(black, N, wantSingle) {
     const runs = findRuns(black, N);
     let hard = 0; const hist = {};
@@ -54,8 +57,9 @@ const Engine = (() => {
       else if (r.len > MAX) hard += r.len - MAX;
       else hist[r.len] = (hist[r.len] || 0) + 1;
     }
-    // Steve's cap: at most 4 entries of 7 digits and at most 4 of 8 digits
-    for (const L of [7, 8]) if ((hist[L] || 0) > LONG_CAP) hard += (hist[L] - LONG_CAP);
+    // caps on long entries for the big grids; smaller grids keep Steve's 4-and-4 cap on 7s and 8s
+    const caps = N >= 11 ? CAP : { 7: 4, 8: 4 };
+    for (const L in caps) if ((hist[L] || 0) > caps[L]) hard += hist[L] - caps[L];
     const total = runs.length || 1;
     let shape = 0;
     for (let L = 3; L <= MAX; L++) shape += Math.abs((hist[L] || 0) / total - (TARGET[L] || 0));
@@ -70,7 +74,7 @@ const Engine = (() => {
       if (nb >= 3) clump += 2;
       if (r < N - 1 && c < N - 1 && black[r * N + c + 1] && black[(r + 1) * N + c] && black[(r + 1) * N + c + 1]) clump += 6; // no 2x2 chunks
     }
-    const ratio = blacks / (N * N), lo = 0.13, hi = 0.17;
+    const ratio = blacks / (N * N), lo = N >= 11 ? 0.15 : 0.13, hi = N >= 11 ? 0.20 : 0.17;
     const dens = ratio < lo ? (lo - ratio) * 40 : ratio > hi ? (ratio - hi) * 40 : 0;
     // medium puzzles start empty, so they need a length with only one entry as a way in
     const single = !wantSingle || Object.values(hist).some(v => v === 1) ? 0 : 3;
