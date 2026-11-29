@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever any app file changes so players get the update.
-const VERSION = 'cd-v4';
+const VERSION = 'cd-v5';
 const SHELL = ['./', 'index.html', 'engine.js', 'patterns.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
