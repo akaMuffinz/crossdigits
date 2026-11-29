@@ -264,6 +264,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
       </button>
       <div class="settings" id="settings" hidden>
         <label><input type="checkbox" id="flag"><span>Flag mistakes as I go<small>Wrong numbers change color as soon as you place them.</small></span></label>
+        <label><input type="checkbox" id="starter"><span>Start with one number placed<small>Puts one long number in the grid to get you going. Applies to new puzzles.</small></span></label>
         <label><input type="checkbox" id="showfit"><span>Show candidates<small>Highlights the bank numbers that still fit the selected entry.</small></span></label>
         <label><input type="checkbox" id="sound"><span>Sound effects<small>Soft clicks when you place numbers, and a chime when you finish.</small></span></label>
         <label><input type="checkbox" id="cb"><span>Colorblind-friendly colors<small>Uses blue, orange and purple instead of red and green, and underlines mistakes.</small></span></label>
@@ -331,7 +332,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
       <li>Turn on Pencil (or press P) to jot small possible digits in a square without committing to a number. Auto-pencil, if you switch it on in settings, fills them in for you.</li>
       <li><button class="pill ghost small" id="playTut2">Play the tutorial</button></li>
       <li>Use the digits you've placed to work out where the rest go. You never need to guess.</li>
-      <li>Numbers are 3 to 8 digits long, with at most four 7-digit and four 8-digit numbers. Easy starts with one number placed. Medium and Hard start empty: you'll need to compare what crossing entries could hold to get going, and Hard needs that over and over.</li>
+      <li>Numbers are 3 to 8 digits long. Every puzzle starts empty, unless you turn on <b>Start with one number placed</b> in Settings. Easy needs at most one tricky step to get going, then it falls into place. Medium and Hard need you to compare what crossing entries could hold, and Hard needs that over and over.</li>
       <li>Each week has a theme. Some weeks use any digit; others have no zeros, only 1 to 6, or extra sevens.</li>
       <li>The daily puzzle gets harder through the week: Easy Monday and Tuesday, Medium Wednesday and Thursday, Hard Friday to Sunday. Solve it on the day to keep your streak. Past puzzles can be played any time but don't count toward it.</li>
     </ul>
@@ -428,7 +429,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
 
   // ---------- storage (this browser only) ----------
   const KEY = 'cd3';
-  const DEFAULTS = { flag: false, showfit: false, sound: false, cb: false, remaining: false, autopencil: false, theme: 'system' };
+  const DEFAULTS = { flag: false, starter: false, showfit: false, sound: false, cb: false, remaining: false, autopencil: false, theme: 'system' };
   const fresh = () => ({ settings: { ...DEFAULTS }, daily: {}, mini: {}, practice: null, pick: { N: 13, level: 'easy' }, log: [], ach: {}, tutorialDone: false, updatedAt: 0 });
   const normalize = s => { const f = fresh(); return { ...f, ...s, settings: { ...DEFAULTS, ...(s.settings || {}) }, daily: s.daily || {}, mini: s.mini || {}, log: s.log || [], ach: s.ach || {}, pick: s.pick || f.pick }; };
   let S = fresh();
@@ -610,6 +611,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
       $('gTitle').textContent = 'Practice';
       $('gSub').textContent = `${LEVELS[P.level]} · ${P.N}×${P.N} · #${P.seed}`;
     }
+    // the starter number is opt-in (Settings); the tutorial always gives one to teach with
+    if (kind !== 'tutorial' && !S.settings.starter) P.givens = {};
     if (saved && saved.sig !== sig() && !saved.done) saved = null;  // the puzzle changed under this save
     if (saved && saved.sig !== sig() && saved.done) saved = { ...saved, placed: Object.fromEntries(P.solution.map((w, s) => [s, w])) };
     placed = saved ? { ...saved.placed } : { ...P.givens };
@@ -1060,13 +1063,13 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
   document.querySelectorAll('#segBank button').forEach(b => b.onclick = () => { S.settings.remaining = b.dataset.v === 'left'; persist(); render(); });
   $('gear').onclick = () => { const s = $('settings'); s.hidden = !s.hidden; $('gear').setAttribute('aria-expanded', String(!s.hidden)); };
   document.addEventListener('click', e => { if (!e.target.closest('.relwrap')) { $('settings').hidden = true; $('gear').setAttribute('aria-expanded', 'false'); } });
-  for (const k of ['flag', 'showfit', 'sound', 'cb', 'autopencil']) {
+  for (const k of ['flag', 'starter', 'showfit', 'sound', 'cb', 'autopencil']) {
     $(k).onchange = () => { S.settings[k] = $(k).checked; persist(); applySettings(); if (P && !$('game').hidden) render(); if (k === 'sound' && $(k).checked) sfx.place(); };
   }
   $('themeSel').onchange = () => { S.settings.theme = $('themeSel').value; persist(); applySettings(); };
   const hostTheme = document.documentElement.getAttribute('data-theme');
   function applySettings() {
-    for (const k of ['flag', 'showfit', 'sound', 'cb', 'autopencil']) $(k).checked = S.settings[k];
+    for (const k of ['flag', 'starter', 'showfit', 'sound', 'cb', 'autopencil']) $(k).checked = S.settings[k];
     $('themeSel').value = S.settings.theme;
     document.body.classList.toggle('cb', S.settings.cb);
     const th = S.settings.theme === 'system' ? hostTheme : S.settings.theme;

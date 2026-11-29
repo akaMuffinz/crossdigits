@@ -42,3 +42,14 @@ test('every stored pattern follows the grid rules', () => {
     }
   }
 });
+
+test('easy puzzles work with or without the starting number', () => {
+  for (const N of [7, 9, 13, 15]) for (let s = 0; s < 3; s++) {
+    const p = Engine.generate(900 + s, N, 'easy');
+    assert.strictEqual(Object.keys(p.givens).length, 1, 'a starter is offered');
+    assert.ok(Engine.logicSolve(p, p.givens).solved, 'simple steps finish it from the starter');
+    assert.strictEqual(Engine.countSolutions(p, 2), 1, 'one solution from an empty grid');
+    const g = Engine.grade(p);
+    assert.ok(g.solved && g.deep <= (N >= 15 ? 2 : 1), `solvable from empty with few hard steps (${g.deep})`);
+  }
+});

@@ -264,7 +264,8 @@ const Engine = (() => {
     const bank = [...answers].sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
     const p = { N, black: Array.from(black), slots, bank, seed, level, givens: {} };
     p.solution = answers.map(a => bank.indexOf(a));
-    // easy: one starter, then simple steps only
+    // easy: simple steps only once one starter number is in (p.givens; the app places it only if the
+    //       player turns on 'Start with one number placed'), and at most one harder step without it
     // medium: starts empty, the harder step needed at most twice (usually just to get going)
     // hard: starts empty, the harder step needed three or more times
     if (level !== 'easy') {
@@ -274,13 +275,18 @@ const Engine = (() => {
       if (level === 'medium' && g.deep >= split) return null;
       if (level === 'hard' && g.deep < split) return null;
     } else {
+      // the starting number is an opt-in setting, so easy must also work from an empty grid:
+      // at most one harder step to get going (two on the big grids), then simple steps
+      const g = grade(p);
+      if (!g.solved || g.deep > (N >= 15 ? 2 : 1)) return null;
       const simple = logicSolve(p).solved;
       const order = slots.map((_, i) => [i, slots[i].len + rand()]).sort((a, b) => b[1] - a[1]).map(a => a[0]);
       const s = simple ? order[0] : order.find(s => logicSolve(p, { [s]: p.solution[s] }).solved);
       if (s === undefined) return null;
       p.givens = { [s]: p.solution[s] };
     }
-    if (countSolutions(p, 2, p.givens) !== 1) return null;
+    // one solution even with nothing placed (givens only ever narrow it further)
+    if (countSolutions(p, 2) !== 1) return null;
     return p;
   }
   return { makePattern, encodePattern, decodePattern, libraryPattern, rng, generate, countSolutions, logicSolve, deepForced, grade, findMove, findRuns };
