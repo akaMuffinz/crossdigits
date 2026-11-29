@@ -103,6 +103,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
 .seg button { font: 600 14px var(--f-ui); border: 0; background: transparent; color: var(--ink); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+/* XXL needs a computer-size screen */
+@media (max-width: 899px) { .wideOnly { display: none; } }
 .seg.tiny button { font-size: 12px; padding: 4px 10px; }
 .rules { color: var(--muted); font-size: 14px; }
 .rules summary { cursor: pointer; color: var(--ink); font-weight: 600; }
@@ -147,6 +149,9 @@ td.num, th.num { text-align: right; }
 .gamehead span { color: var(--muted); }
 .gamehead .tag { font-size: 12px; font-weight: 600; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--muted); }
 .spread { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.board.big { max-width: 760px; }
+@media (min-width: 821px) { .spread.big { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+@media (min-width: 821px) { .bank { max-height: calc(100vh - 250px); min-height: 240px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; } }
 @media (max-width: 820px) { .spread { grid-template-columns: minmax(0, 1fr); } .bank { max-height: 42vh; overflow-y: auto; overscroll-behavior: contain; } }
 
 .cluebar { background: var(--word); color: var(--ink); border-radius: 4px; padding: 10px 14px; font-weight: 600; margin-bottom: 10px; min-height: 44px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -306,7 +311,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     <p>A fresh puzzle whenever you want one. It doesn't count toward your streak.</p>
     <div class="row">
       <div class="seg" id="segSize" role="group" aria-label="Grid size">
-        <button data-v="7">Mini 7×7</button><button data-v="9">Small 9×9</button><button data-v="11">Medium 11×11</button><button data-v="13">Large 13×13</button>
+        <button data-v="7">Mini 7×7</button><button data-v="9">Small 9×9</button><button data-v="11">Medium 11×11</button><button data-v="13">Large 13×13</button><button data-v="15">XL 15×15</button><button data-v="17" class="wideOnly">XXL 17×17</button>
       </div>
     </div>
     <div class="row">
@@ -413,6 +418,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
   </div>
 </div>
 
+<script src="patterns.js"></script>
 <script src="engine.js"></script>
 <script>
 (() => {
@@ -517,7 +523,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const dailyLevel = d => ['hard', 'easy', 'easy', 'medium', 'medium', 'hard', 'hard'][d.getDay()];
   const dailySeed = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  const DAILY_N = 13, MINI_N = 7;
+  const MINI_N = 7, WIDE = '(min-width: 900px)';
+  const dailyN = d => d.getDay() === 0 ? 15 : 13;   // the Sunday daily is the big XL one
   const THEMES = [
     { id: 'classic', name: 'Classic week', digits: '0123456789', blurb: 'Any digit can turn up.' },
     { id: 'nozero', name: 'No Zeros week', digits: '123456789', blurb: 'There are no 0s anywhere in the grid.' },
@@ -525,7 +532,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     { id: 'sevens', name: 'Lucky Sevens week', digits: '0123456777777789', blurb: 'Sevens turn up far more often than usual.' },
   ];
   const weekTheme = d => { const w = Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 10, 23)) / 864e5 / 7); return THEMES[((w % 4) + 4) % 4]; };
-  const dailyPuzzle = d => Engine.generate(dailySeed(d), DAILY_N, dailyLevel(d), weekTheme(d).digits);
+  const dailyPuzzle = d => Engine.generate(dailySeed(d), dailyN(d), dailyLevel(d), weekTheme(d).digits);
   const miniPuzzle = d => Engine.generate(dailySeed(d) * 10 + 7, MINI_N, 'medium');
   const live = r => r && r.done && r.live !== false;   // solved on its own day (counts for the streak)
 
@@ -599,7 +606,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
       $('gSub').textContent = 'A small guided puzzle';
     } else {
       if (opts.resume && S.practice) { P = Engine.generate(S.practice.seed, S.practice.N, S.practice.level); saved = S.practice; }
-      else P = Engine.generate(1 + Math.floor(Math.random() * 999999), S.pick.N, S.pick.level);
+      else P = Engine.generate(1 + Math.floor(Math.random() * 999999), S.pick.N === 17 && !matchMedia(WIDE).matches ? 15 : S.pick.N, S.pick.level);
       $('gTitle').textContent = 'Practice';
       $('gSub').textContent = `${LEVELS[P.level]} · ${P.N}×${P.N} · #${P.seed}`;
     }
@@ -611,7 +618,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     hints = saved ? saved.hints || 0 : 0; checks = saved ? saved.checks || 0 : 0; assists = saved ? saved.assists || 0 : 0;
     $('coach').hidden = kind !== 'tutorial'; $('autoBtn').hidden = !S.settings.autopencil || kind === 'tutorial';
     history = []; sel = null; lastCell = null; draft = null; paused = false; startTime = null; pencil = false; $('pencil').setAttribute('aria-pressed', 'false'); $('pencilTag').hidden = true;
-    $('board').style.setProperty('--n', P.N);
+    $('board').style.setProperty('--n', P.N); $('board').classList.toggle('big', P.N >= 15); $('board').closest('.spread').classList.toggle('big', P.N >= 15);
     buildBoard(); buildBank(); say('');
     show('game'); render(); record(); coach();
     if (done) showWin(true);
@@ -641,7 +648,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
   function renderHome() {
     const d = new Date(), k = dkey(d), rec = S.daily[k];
     $('today').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-    $('todaymeta').textContent = `Today's puzzle: ${LEVELS[dailyLevel(d)]} · ${DAILY_N}×${DAILY_N}` + (rec?.done ? ` · solved in ${fmt(rec.time ?? rec.elapsed)}` : '');
+    $('todaymeta').textContent = `Today's puzzle: ${LEVELS[dailyLevel(d)]} · ${dailyN(d)}×${dailyN(d)}` + (rec?.done ? ` · solved in ${fmt(rec.time ?? rec.elapsed)}` : '');
     $('playDaily').textContent = rec?.done ? 'See your solve' : rec && rec.elapsed > 1500 ? 'Continue' : 'Play';
     const th = weekTheme(d); $('themeChip').hidden = false; $('themeChip').textContent = th.name; $('themeChip').title = th.blurb;
     const mr = S.mini[k];
@@ -658,7 +665,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
       el.title = x.toLocaleDateString() + (live(r) ? ': solved' : '');
       week.appendChild(el);
     }
-    document.querySelectorAll('#segSize button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.pick.N));
+    document.querySelectorAll('#segSize button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === (S.pick.N === 17 && !matchMedia(WIDE).matches ? 15 : S.pick.N)));
     document.querySelectorAll('#segLevel button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.pick.level));
     $('resumePractice').hidden = !(S.practice && !S.practice.done);
   }
@@ -696,7 +703,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
       return;
     }
     const rows = [];
-    for (const N of [7, 9, 11, 13]) for (const lv of ['easy', 'medium', 'hard']) {
+    for (const N of [7, 9, 11, 13, 15, 17]) for (const lv of ['easy', 'medium', 'hard']) {
       const xs = L.filter(e => e.N === N && e.level === lv); if (!xs.length) continue;
       const ts = xs.map(e => e.time);
       rows.push(`<tr><td>${LEVELS[lv]} ${N}×${N}</td><td class="num">${xs.length}</td><td class="num">${fmt(Math.min(...ts))}</td><td class="num">${fmt(ts.reduce((a, b) => a + b, 0) / ts.length)}</td><td class="num">${Math.round(xs.filter(clean).length / xs.length * 100)}%</td></tr>`);

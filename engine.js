@@ -58,7 +58,8 @@ const Engine = (() => {
       else hist[r.len] = (hist[r.len] || 0) + 1;
     }
     // caps on long entries for the big grids; smaller grids keep Steve's 4-and-4 cap on 7s and 8s
-    const caps = N >= 11 ? CAP : { 7: 4, 8: 4 };
+    // bigger grids get proportionally more 6s; 7s and 8s stay capped at Steve's numbers
+    const caps = N >= 11 ? { ...CAP, 6: Math.round(CAP[6] * N * N / 169) } : { 7: 4, 8: 4 };
     for (const L in caps) if ((hist[L] || 0) > caps[L]) hard += hist[L] - caps[L];
     const total = runs.length || 1;
     let shape = 0;
@@ -78,7 +79,7 @@ const Engine = (() => {
     const dens = ratio < lo ? (lo - ratio) * 40 : ratio > hi ? (ratio - hi) * 40 : 0;
     // medium puzzles start empty, so they need a length with only one entry as a way in
     const single = !wantSingle || Object.values(hist).some(v => v === 1) ? 0 : 3;
-    return { cost: single + hard * 4 + shape * 55 + edge * 0.9 + clump * 1.5 + dens, hard };
+    return { cost: single + hard * 10 + shape * 55 + edge * 0.9 + clump * 1.5 + dens, hard };
   }
   function makePattern(N, rand, wantSingle) {
     for (let attempt = 0; attempt < 30; attempt++) {
@@ -217,10 +218,36 @@ const Engine = (() => {
     for (let k = 0; k < 6; k++) { const p = generateOnce(seed + k * 7919, N, level, digits); if (p) { p.seed = seed; return p; } }
     return null;
   }
+  // ---- pattern library (patterns.js, built by tools/make-patterns.js) ----
+  const LIB = typeof CD_PATTERNS !== 'undefined' ? CD_PATTERNS
+    : (typeof require !== 'undefined' ? (() => { try { return require('./patterns.js'); } catch { return {}; } })() : {});
+  // top half of the cells (the rest mirrors it), 4 cells per hex digit
+  function encodePattern(black, N) {
+    const half = Math.ceil(N * N / 2); let s = '';
+    for (let i = 0; i < half; i += 4) { let v = 0; for (let k = 0; k < 4; k++) if (i + k < half && black[i + k]) v |= 8 >> k; s += v.toString(16); }
+    return s;
+  }
+  function decodePattern(code, N) {
+    const black = new Uint8Array(N * N), half = Math.ceil(N * N / 2);
+    for (let i = 0; i < half; i++) if (parseInt(code[i >> 2], 16) & (8 >> (i & 3))) { black[i] = 1; black[N * N - 1 - i] = 1; }
+    return black;
+  }
+  // a stored pattern, turned or flipped one of 8 ways (each keeps the 180-degree symmetry) for variety
+  function libraryPattern(N, rand) {
+    const list = LIB[N]; if (!list || !list.length) return null;
+    const src = decodePattern(list[Math.floor(rand() * list.length)], N), t = Math.floor(rand() * 8);
+    const black = new Uint8Array(N * N);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      let rr = t & 4 ? c : r, cc = t & 4 ? r : c;
+      if (t & 1) rr = N - 1 - rr; if (t & 2) cc = N - 1 - cc;
+      black[rr * N + cc] = src[r * N + c];
+    }
+    return black;
+  }
   function generateOnce(seed, N, level, digits) {
     const rand = rng(seed);
     for (let attempt = 0; attempt < 12; attempt++) {
-      const black = makePattern(N, rand, false); if (!black) continue;
+      const black = libraryPattern(N, rand) || makePattern(N, rand, false); if (!black) continue;
       const slots = findRuns(black, N, 2);
       for (let fill = 0; fill < 25; fill++) { // several digit fills per pattern
         const p = tryFill(black, slots, N, rand, seed, level, digits);
@@ -256,6 +283,6 @@ const Engine = (() => {
     if (countSolutions(p, 2, p.givens) !== 1) return null;
     return p;
   }
-  return { makePattern, rng, generate, countSolutions, logicSolve, deepForced, grade, findMove, findRuns };
+  return { makePattern, encodePattern, decodePattern, libraryPattern, rng, generate, countSolutions, logicSolve, deepForced, grade, findMove, findRuns };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
