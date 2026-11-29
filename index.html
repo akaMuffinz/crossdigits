@@ -328,7 +328,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     <ul>
       <li>Every number in the bank goes in the grid exactly once, across or down.</li>
       <li>Click a square to select the entry through it. Click it again to switch between across and down.</li>
-      <li>Type the number, or click it in the bank. Digits already in the grid from crossing entries have to match.</li>
+      <li>Type the number, or click it in the bank. Digits already in the grid from crossing entries have to match. If you've worked out only some digits, type just those: they stay in gray when you move on, and crossing entries can build on them. Backspace or Clear digits removes them.</li>
       <li>Turn on Pencil (or press P) to jot small possible digits in a square without committing to a number. Auto-pencil, if you switch it on in settings, fills them in for you.</li>
       <li><button class="pill ghost small" id="playTut2">Play the tutorial</button></li>
       <li>Use the digits you've placed to work out where the rest go. You never need to guess.</li>
@@ -566,7 +566,9 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
   };
 
   // ---------- game state ----------
-  let P, mode, dayKey, placed, notes, history, sel = null, dir = 'A', lastCell = null, draft = null;
+  let P, mode, dayKey, placed, notes, marks, history, sel = null, dir = 'A', lastCell = null;
+  // marks: single digits typed into squares (cell -> digit). They stay when you move to another entry,
+  // so you can pencil in a digit you've worked out without placing the whole number.
   let elapsed = 0, startTime = null, done = false, paused = false, hints = 0, checks = 0, assists = 0, pencil = false, newAchs = [];
   const curElapsed = () => startTime === null ? elapsed : elapsed + (Date.now() - startTime);
   const fmt = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
@@ -580,7 +582,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
   function record() {
     if (!P) return;
     if (mode === 'tutorial') return;
-    const rec = { placed, notes, elapsed: curElapsed(), done, sig: sig(), hints, checks, assists };
+    const rec = { placed, notes, marks, elapsed: curElapsed(), done, sig: sig(), hints, checks, assists };
     if (mode === 'daily' || mode === 'mini') { const box = S[mode], old = box[dayKey] || {}; box[dayKey] = { ...rec, time: done ? elapsed : undefined, live: old.live }; }
     else S.practice = { seed: P.seed, N: P.N, level: P.level, ...rec };
     persist();
@@ -617,10 +619,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     if (saved && saved.sig !== sig() && saved.done) saved = { ...saved, placed: Object.fromEntries(P.solution.map((w, s) => [s, w])) };
     placed = saved ? { ...saved.placed } : { ...P.givens };
     notes = saved && saved.notes ? { ...saved.notes } : {};
+    marks = saved && saved.marks ? { ...saved.marks } : {};
     elapsed = saved ? saved.elapsed || 0 : 0; done = !!(saved && saved.done);
     hints = saved ? saved.hints || 0 : 0; checks = saved ? saved.checks || 0 : 0; assists = saved ? saved.assists || 0 : 0;
     $('coach').hidden = kind !== 'tutorial'; $('autoBtn').hidden = !S.settings.autopencil || kind === 'tutorial';
-    history = []; sel = null; lastCell = null; draft = null; paused = false; startTime = null; pencil = false; $('pencil').setAttribute('aria-pressed', 'false'); $('pencilTag').hidden = true;
+    history = []; sel = null; lastCell = null; paused = false; startTime = null; pencil = false; $('pencil').setAttribute('aria-pressed', 'false'); $('pencilTag').hidden = true;
     $('board').style.setProperty('--n', P.N); $('board').classList.toggle('big', P.N >= 15); $('board').closest('.spread').classList.toggle('big', P.N >= 15);
     buildBoard(); buildBank(); say('');
     show('game'); render(); record(); coach();
@@ -787,24 +790,25 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     const wrongCells = new Set(Object.keys(placed).filter(s => placed[s] !== P.solution[s]).flatMap(s => P.slots[s].cells));
     document.querySelectorAll('.cell').forEach(el => {
       const x = +el.dataset.x; if (P.black[x]) return;
-      const dr = draft && draft.slot === sel && draft.d[x];
+      const dr = !g[x] && marks[x];
       const val = g[x] || dr || '';
       if (val) el.textContent = val;
       else if (notes[x]) el.innerHTML = `<span class="notes">${notes[x].split('').sort().join('')}</span>`;
       else el.textContent = '';
-      el.classList.toggle('draft', !g[x] && !!dr);
+      el.classList.toggle('draft', !!dr);
       el.classList.toggle('in', selCells.includes(x));
       el.classList.toggle('cur', selCells.includes(x) && x === lastCell);
       el.classList.toggle('given', givenCells.has(x));
       el.classList.toggle('wrong', flag && wrongCells.has(x));
     });
     const used = usedSet(), counts = {};
+    const gm = g.map((d, x) => d || marks[x] || '');   // typed digits narrow the candidate highlight too
     document.querySelectorAll('.num').forEach(el => {
       const i = +el.dataset.i, w = P.bank[i];
       counts[w.length] ||= [0, 0]; counts[w.length][1]++; if (used.has(i)) counts[w.length][0]++;
       el.classList.toggle('used', used.has(i));
       const s = sel === null ? null : P.slots[sel];
-      const fitting = s && !used.has(i) && w.length === s.len && fitsGrid(w, s, g, sel);
+      const fitting = s && !used.has(i) && w.length === s.len && fitsGrid(w, s, gm, sel);
       el.classList.toggle('fit', !!(showfit && fitting));
       el.classList.toggle('nofit', !!(showfit && s && !used.has(i) && !fitting));
       el.classList.toggle('hl', sel !== null && placed[sel] === i);
@@ -820,7 +824,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     document.querySelectorAll('#segBank button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'left') === S.settings.remaining)));
     $('slotlabel').textContent = sel === null ? 'Click a square to pick an entry'
       : `${P.slots[sel].len} digits ${P.slots[sel].dir === 'A' ? 'across' : 'down'}`;
-    $('erase').disabled = sel === null || placed[sel] === undefined || isGiven(sel) || done;
+    $('erase').disabled = sel === null || isGiven(sel) || done || (placed[sel] === undefined && !P.slots[sel].cells.some(x => marks[x]));
+    $('erase').textContent = sel !== null && placed[sel] === undefined && P.slots[sel].cells.some(x => marks[x]) ? 'Clear digits' : 'Remove number';
     $('undo').disabled = !history.length || done;
     $('hint').disabled = $('check').disabled = $('pencil').disabled = done;
   }
@@ -837,12 +842,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
   // ---------- input ----------
   function setPencil(on) {
     pencil = on; $('pencil').setAttribute('aria-pressed', String(on)); $('pencilTag').hidden = !on;
-    if (on) draft = null;
     if (P) render();
   }
   function noteDigit(k) {
     if (lastCell === null || done || paused) return;
-    if (gridDigits()[lastCell]) return say('That square already has a digit.', 'bad');
+    if (gridDigits()[lastCell] || marks[lastCell]) return say('That square already has a digit.', 'bad');
     const cur = notes[lastCell] || '';
     notes[lastCell] = cur.includes(k) ? cur.replace(k, '') : cur + k;
     if (!notes[lastCell]) delete notes[lastCell];
@@ -853,24 +857,26 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     if (sel === null || done || paused) return;
     const s = P.slots[sel];
     if (placed[sel] !== undefined) { sfx.error(); return say(isGiven(sel) ? 'That entry holds the starter number.' : 'This entry is filled. Press Backspace to remove its number first.', 'bad'); }
-    if (!draft || draft.slot !== sel) draft = { slot: sel, d: {} };
     const g = gridDigits(), pos = Math.max(0, s.cells.indexOf(lastCell)), x = s.cells[pos];
     if (g[x] && g[x] !== k) { render(); sfx.error(); return say(`That square is already ${g[x]} from a crossing entry.`, 'bad'); }
-    if (!g[x]) draft.d[x] = k;
+    if (!g[x]) marks[x] = k;
     lastCell = s.cells[Math.min(pos + 1, s.len - 1)];
-    const word = s.cells.map(x => g[x] || draft.d[x] || '').join('');
+    const word = s.cells.map(x => g[x] || marks[x] || '').join('');
     if (word.length === s.len) {
       const i = P.bank.findIndex((w, i) => w === word && !usedSet().has(i));
-      if (i < 0) { render(); sfx.error(); return say(`${word} isn't in the bank, or it's already used.`, 'bad'); }
-      draft = null; return pickNumber(i);
+      if (i < 0) { render(); record(); sfx.error(); return say(`${word} isn't in the bank, or it's already used. The digits stay so you can fix them.`, 'bad'); }
+      return pickNumber(i);
     }
-    say(''); render();
+    say(''); render(); record();
   }
   function backDigit() {
     if (pencil && lastCell !== null && notes[lastCell]) { delete notes[lastCell]; render(); record(); return true; }
-    if (sel === null || !draft || draft.slot !== sel || !Object.keys(draft.d).length) return false;
-    const typed = P.slots[sel].cells.filter(x => draft.d[x]), last = typed[typed.length - 1];
-    delete draft.d[last]; lastCell = last; say(''); render(); return true;
+    if (sel === null || placed[sel] !== undefined) return false;
+    const cells = P.slots[sel].cells, typed = cells.filter(x => marks[x]); if (!typed.length) return false;
+    // the digit under the cursor, else the nearest one before it, else the last one
+    const pos = cells.indexOf(lastCell);
+    const x = marks[lastCell] ? lastCell : [...typed].reverse().find(c => cells.indexOf(c) < pos) ?? typed[typed.length - 1];
+    delete marks[x]; lastCell = x; say(''); render(); record(); return true;
   }
   function selectSlot(s, cell) {
     sel = s; dir = P.slots[s].dir; lastCell = cell;
@@ -897,7 +903,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     if (isGiven(sel)) { sfx.error(); return say('That entry holds the starter number.', 'bad'); }
     if (w.length !== s.len) { sfx.error(); return say(`That entry needs a ${s.len}-digit number.`, 'bad'); }
     if (!fitsGrid(w, s, gridDigits(), sel)) { sfx.error(); return say(`${w} clashes with a crossing digit.`, 'bad'); }
-    history.push({ ...placed }); placed[sel] = i; draft = null; say('');
+    history.push({ ...placed }); placed[sel] = i; s.cells.forEach(x => delete marks[x]); say('');
     const before = new Set(Object.keys(placed));
     const extra = autoComplete();
     if (extra.length) say(`That also completed ${extra.map(w => P.bank[w]).join(', ')}, so ${extra.length > 1 ? "they're" : "it's"} crossed off too.`);
@@ -1022,7 +1028,11 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
   };
 
   // ---------- buttons ----------
-  $('erase').onclick = () => { if (sel === null || placed[sel] === undefined || isGiven(sel) || done) return; history.push({ ...placed }); delete placed[sel]; render(); record(); coach(); };
+  $('erase').onclick = () => {
+    if (sel === null || isGiven(sel) || done) return;
+    if (placed[sel] === undefined) { P.slots[sel].cells.forEach(x => delete marks[x]); say(''); render(); record(); return; }  // clear typed digits
+    history.push({ ...placed }); delete placed[sel]; render(); record(); coach();
+  };
   $('undo').onclick = () => { if (history.length && !done) { placed = history.pop(); render(); record(); coach(); } };
   $('check').onclick = () => {
     if (done) return;
