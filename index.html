@@ -168,7 +168,8 @@ td.num, th.num { text-align: right; }
 .cell.given { color: var(--given); }
 .cell.wrong { color: var(--bad); }
 body.cb .cell.wrong { text-decoration: underline 3px; text-underline-offset: 3px; }
-.cell.draft { color: var(--draft); }
+/* typed digits look like placed ones (Steve asked to see them clearly when their entry is not selected) */
+.cell.draft { color: var(--ink); }
 .cell .notes { position: absolute; inset: 2px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 2px; font-size: clamp(7px, calc(17vw / var(--n, 13)), calc(110px / var(--n, 13))); line-height: 1.05; color: var(--note); font-weight: 600; letter-spacing: .02em; }
 .cell.flash { animation: flash .6s ease 2; }
 .cell.pop { animation: pop .28s ease-out; }
@@ -328,7 +329,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px
     <ul>
       <li>Every number in the bank goes in the grid exactly once, across or down.</li>
       <li>Click a square to select the entry through it. Click it again to switch between across and down.</li>
-      <li>Type the number, or click it in the bank. Digits already in the grid from crossing entries have to match. If you've worked out only some digits, type just those: they stay in gray when you move on, and crossing entries can build on them. Backspace or Clear digits removes them.</li>
+      <li>Type the number, or click it in the bank. Digits already in the grid from crossing entries have to match. If you've worked out only some digits, type just those: they stay when you move on, and crossing entries can build on them. Backspace or Clear digits removes them.</li>
       <li>Turn on Pencil (or press P) to jot small possible digits in a square without committing to a number. Auto-pencil, if you switch it on in settings, fills them in for you.</li>
       <li><button class="pill ghost small" id="playTut2">Play the tutorial</button></li>
       <li>Use the digits you've placed to work out where the rest go. You never need to guess.</li>
